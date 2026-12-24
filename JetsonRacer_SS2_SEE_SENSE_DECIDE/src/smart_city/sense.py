@@ -2383,7 +2383,7 @@ class LidarGapNavigator(object):
         # Neu dang trong nhip POST_REV_COMMIT: chi giu huong thoat khi phia truoc chua rong han!
         if self._commit_rem_s > 0.0:
             self._commit_rem_s = max(0.0, self._commit_rem_s - dt)
-            if min_fn < 0.65 and abs(target_deg) > 22.0:
+            if min_fn < 0.42 or (min_fn < 0.65 and abs(target_deg) > 22.0):
                 raw_steer = 0.65 * self._commit_steer + 0.35 * raw_steer
             elif min_fn >= 0.85:
                 self._commit_rem_s = 0.0

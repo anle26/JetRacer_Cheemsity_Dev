@@ -81,10 +81,10 @@ SENSOR_PROFILES = {
         'sector_drop_prob': 0.0,
     },
     'reallife_formex': {
-        'label': 'Thuc te Formex (150-200 pts, goc liec 41 deg)',
+        'label': 'Thuc te Standard 0x20 (150-195 pts, rang cua 1.4 deg + goc liec 41 deg)',
         'realistic_noise': True,
         'range_noise_std_m': 0.010,
-        'base_keep_prob': 0.72,
+        'base_keep_prob': 0.68,
         'grazing_angle_deg': 41.0,
         'grazing_width_deg': 4.2,
         'grazing_drop_max': 0.96,
@@ -92,6 +92,19 @@ SENSOR_PROFILES = {
         'range_fade_span_m': 1.55,
         'range_fade_max': 0.65,
         'sector_drop_prob': 0.05,
+    },
+    'reallife_express': {
+        'label': 'Thuc te Express 0x82 4kHz (220-290 pts, lien tuong gan + van giu goc liec 40 deg)',
+        'realistic_noise': True,
+        'range_noise_std_m': 0.009,
+        'base_keep_prob': 0.95,
+        'grazing_angle_deg': 40.0,
+        'grazing_width_deg': 4.0,
+        'grazing_drop_max': 0.94,
+        'range_fade_start_m': 2.45,
+        'range_fade_span_m': 1.50,
+        'range_fade_max': 0.58,
+        'sector_drop_prob': 0.03,
     },
     'reallife_extreme': {
         'label': 'Thuc te yeu nang (87-160 pts, rung sector)',
@@ -116,8 +129,8 @@ DEFAULT_SENSOR_SPEC = {
     'max_range_m': 4.0,
     'sensor_profile': 'reallife_formex',
     'range_noise_std_m': 0.010, # Nhieu thuc te khi chay (~1.0 cm)
-    'poisson_keep_prob': 0.72,  # Giu tuong thich nguoc; dung base_keep_prob cho mo hinh Formex
-    'base_keep_prob': 0.72,     # ~88-90% bin vuong goc hop le, 150-200 pts tho/vong
+    'poisson_keep_prob': 0.68,  # Giu tuong thich nguoc; dung base_keep_prob cho mo hinh Formex
+    'base_keep_prob': 0.68,     # Khop Standard 0x20 (2000Hz @ 7.8Hz -> ~150-195 pts tho/vong)
     'grazing_angle_deg': 41.0,  # Tuong formex trang bong mat tia manh khi goc toi < ~41 deg!
     'grazing_width_deg': 4.2,
     'grazing_drop_max': 0.96,

@@ -100,6 +100,7 @@
         </div>
         <div class="legend">
           <span><i class="dot" style="background:#22c55e"></i>Tia LiDAR that</span>
+          <span><i class="dot" style="background:#38bdf8"></i>Tường cố định trên Map (Persistent)</span>
           <span><i class="dot" style="background:#f59e0b"></i>Tuong tai tao</span>
           <span><i class="dot" style="background:#06b6d4"></i>Huong FTG</span>
           <span><i class="dot" style="background:#38bdf8"></i>Quy dao that</span>
@@ -164,7 +165,8 @@
       <div class="field">
         <label>Mức LiDAR thực tế (khớp data_lidar_reallife)</label>
         <select id="sel-sensor-profile" onchange="syncFlags()">
-          <option value="reallife_formex" selected>Thực tế Formex (150-200 pts, góc liếc 41°)</option>
+          <option value="reallife_formex" selected>Thực tế Standard 0x20 (150-195 pts, gãy khúc 1.4° + liếc 41°)</option>
+          <option value="reallife_express">Thực tế Express 0x82 4kHz (220-290 pts, liền tường + liếc 40°)</option>
           <option value="reallife_extreme">Thực tế yếu nặng (87-160 pts, rụng sector)</option>
           <option value="ideal">Lý tưởng (360 tia sạch)</option>
         </select>
@@ -240,7 +242,16 @@
     </div>
 
     <div class="card">
-      <h2><span>Tinh Chinh FTG v2 (Live)</span><button class="ctrl blue" style="flex:0;padding:3px 8px;font-size:11px;" onclick="saveCfg()">Luu Config</button></h2>
+      <h2><span>Tinh Chinh Hybrid v3 (Live)</span><button class="ctrl blue" style="flex:0;padding:3px 8px;font-size:11px;" onclick="saveCfg()">Luu Config</button></h2>
+      <div class="field" style="margin-bottom:6px;">
+        <label>Bộ thông số đề xuất sẵn (bấm để nạp ngay)</label>
+        <div class="btn-row" style="margin-bottom:2px;">
+          <button class="ctrl primary" id="pre-express" style="padding:5px 6px;font-size:11px;" onclick="applyPreset('express')" title="Khuyên dùng sau khi mở khóa Express 0x82 4kHz trên Jetson">⚡ Express 4kHz (Thi đấu)</button>
+          <button class="ctrl blue" id="pre-standard" style="padding:5px 6px;font-size:11px;" onclick="applyPreset('standard')" title="Bảo thủ khi chạy Standard 0x20 (2kHz) trên Formex thật">🛡️ Standard 2kHz</button>
+          <button class="ctrl warn" id="pre-extreme" style="padding:5px 6px;font-size:11px;" onclick="applyPreset('extreme')" title="An toàn tối đa khi LiDAR yếu nặng 87-160 pts / hẻm hẹp 51cm">🐢 Cực an toàn</button>
+        </div>
+        <div class="hint" id="preset-desc" style="padding:5px 7px;margin-top:3px;">Đã nạp sẵn bộ thông số chuẩn thi đấu từ <b>sense_config.json</b> (Hybrid v3 + PersistentMap + Centering + DWA).</div>
+      </div>
       <div id="sliders-box"></div>
     </div>
 
@@ -484,6 +495,71 @@ function syncFlags() {
     use_true_odom: document.getElementById('chk-odom').checked,
   });
 }
+const PARAM_PRESETS = {
+  express: {
+    label: '⚡ Express 4kHz (Khuyên dùng thi đấu): 220–290 pts Formex, ga thẳng 0.32 · cua 0.18 · quét 0.14 · bóng 0.145m · bám tâm + DWA + Map cố định.',
+    sensor_profile: 'reallife_express',
+    params: {
+      v_cruise: 0.32, v_turn: 0.18, v_scan: 0.14, v_reverse: 0.22,
+      steer_gain: 1.20, bubble_radius_m: 0.145, wall_keep_dist_m: 0.21,
+      reverse_trigger_m: 0.22, reverse_duration_s: 0.68, fov_deg: 90,
+      deadend_lookahead_m: 2.55, junction_bias: 0.0,
+      use_temporal_map: 1.0, use_corridor_centering: 1.0, use_dwa_critic: 1.0,
+      use_anchor_memory: 1.0, use_deadend_lookahead: 1.0, use_adaptive_speed: 1.0,
+    },
+  },
+  standard: {
+    label: '🛡️ Standard 2kHz (Bảo thủ trên Formex 150–195 pts): giảm nhẹ ga thẳng 0.28 · bóng 0.150m · giữ tường 0.22m để bù răng cưa 1.4°.',
+    sensor_profile: 'reallife_formex',
+    params: {
+      v_cruise: 0.28, v_turn: 0.17, v_scan: 0.13, v_reverse: 0.22,
+      steer_gain: 1.20, bubble_radius_m: 0.150, wall_keep_dist_m: 0.22,
+      reverse_trigger_m: 0.23, reverse_duration_s: 0.70, fov_deg: 90,
+      deadend_lookahead_m: 2.55, junction_bias: 0.0,
+      use_temporal_map: 1.0, use_corridor_centering: 1.0, use_dwa_critic: 1.0,
+      use_anchor_memory: 1.0, use_deadend_lookahead: 1.0, use_adaptive_speed: 1.0,
+    },
+  },
+  extreme: {
+    label: '🐢 Cực an toàn (LiDAR yếu nặng 87–160 pts, rụng sector 14%): ga 0.24 / 0.16 / 0.12 · lái nhạy 1.25 · bóng 0.155m · ngưỡng lùi 0.24m.',
+    sensor_profile: 'reallife_extreme',
+    params: {
+      v_cruise: 0.24, v_turn: 0.16, v_scan: 0.12, v_reverse: 0.20,
+      steer_gain: 1.25, bubble_radius_m: 0.155, wall_keep_dist_m: 0.23,
+      reverse_trigger_m: 0.24, reverse_duration_s: 0.72, fov_deg: 95,
+      deadend_lookahead_m: 2.50, junction_bias: 0.0,
+      use_temporal_map: 1.0, use_corridor_centering: 1.0, use_dwa_critic: 1.0,
+      use_anchor_memory: 1.0, use_deadend_lookahead: 1.0, use_adaptive_speed: 1.0,
+    },
+  },
+};
+
+async function applyPreset(key) {
+  const pre = PARAM_PRESETS[key];
+  if (!pre) return;
+  const spEl = document.getElementById('sel-sensor-profile');
+  if (spEl) spEl.value = pre.sensor_profile;
+  ['chk-temporal','chk-centering','chk-dwa','chk-anchor','chk-lookahead','chk-adapt-spd'].forEach(id => {
+    const c = document.getElementById(id);
+    if (c) c.checked = true;
+  });
+  syncSliders(pre.params);
+  await postAct({action:'set_params', params: pre.params});
+  await postAct({
+    action:'set_flags',
+    sensor_profile: pre.sensor_profile,
+    use_temporal_map: true,
+    use_corridor_centering: true,
+    use_dwa_critic: true,
+    use_anchor_memory: true,
+    use_deadend_lookahead: true,
+    use_adaptive_speed: true,
+  });
+  await postAct({action:'reset'});
+  const desc = document.getElementById('preset-desc');
+  if (desc) desc.innerHTML = pre.label;
+}
+
 function loadReplay() {
   postAct({action:'load_replay', session: document.getElementById('sel-session').value});
 }
