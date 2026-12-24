@@ -28,6 +28,7 @@ from sim.lidar_sim_env import (  # noqa: E402
     A2_LEFT_DEADEND,
     SCENARIO_NAMES,
     LidarSimEnv,
+    _official_base_geometry,
     build_scenario,
     calibrate_from_dataset,
 )
@@ -60,7 +61,7 @@ def test_scenarios_and_raycaster():
 def test_anchor_backtrack_and_virtual_wall():
     for sc in ('t_junction_deep_deadend', 'obstacle_blocked_reroute', 'multi_deadend_maze', 'l_bend_deadend_map', 'random_maze_unseen'):
         env = LidarSimEnv(sc, seed=42, max_steps=1450)
-        nav = LidarGapNavigator({'use_anchor_memory': 1.0})
+        nav = LidarGapNavigator({'use_anchor_memory': 1.0, 'use_deadend_lookahead': 0.0})
         obs = env.reset(sc, seed=42)
         stops = []
         last_mode = None
@@ -96,6 +97,89 @@ def test_anchor_backtrack_and_virtual_wall():
             opening_y = env.track.islands[3][3]
             assert 0.02 <= opening_y - env.start_y - second['y'] <= 0.17
     print('[OK] test_anchor_backtrack_and_virtual_wall (ALL 5 new dead-end & unseen maps PASS, 0 U-turn)')
+
+
+def test_proactive_deadend_lookahead_and_early_turn():
+    # 1. Ngo cut kin phia truoc (chan truoc + kin 2 ben) -> uu tien cua TRAI ngay tai nga ba, KHONG lao vao ngo cut!
+    for sc in ('t_junction_deep_deadend', 'obstacle_blocked_reroute', 'multi_deadend_maze'):
+        env = LidarSimEnv(sc, seed=42, max_steps=1450)
+        nav = LidarGapNavigator({'use_deadend_lookahead': 1.0, 'use_anchor_memory': 1.0})
+        obs = env.reset(sc, seed=42)
+        backtracks = 0
+        max_x_bottom = 0.0
+        for _ in range(1450):
+            out = nav.step(obs['ranges_180'], obs['valid_180'], env.dt, obs['sim_t'],
+                           odom=None, odom_valid=False)
+            if out['mode'] == 'ANCHOR_BACKTRACK':
+                backtracks += 1
+            obs, _r, done, info = env.step((out['steer'], out['throttle']))
+            if env.y < 0.72:
+                max_x_bottom = max(max_x_bottom, env.x)
+            if done:
+                break
+        assert info['loop_completed'], 'Khong hoan thanh %s voi lookahead' % sc
+        assert info['collision_count'] == 0, 'Va cham trong %s: %d' % (sc, info['collision_count'])
+        assert nav.early_turn_count >= 1, 'Chua kich hoat uu tien cua som trong %s' % sc
+        if sc in ('t_junction_deep_deadend', 'obstacle_blocked_reroute'):
+            assert backtracks == 0, 'Van phai lui trong %s (backtracks=%d)' % (sc, backtracks)
+        assert max_x_bottom < 2.85, 'Xe lao vao nhanh cut qua sau trong %s (max_x=%.2f)' % (sc, max_x_bottom)
+
+    # 2. Goc cua chu L mo o cuoi hanh lang (l_bend_deadend_map) -> KHONG bao dong gia!
+    env_l = LidarSimEnv('l_bend_deadend_map', seed=42, max_steps=1450)
+    nav_l = LidarGapNavigator({'use_deadend_lookahead': 1.0, 'use_anchor_memory': 1.0})
+    obs = env_l.reset('l_bend_deadend_map', seed=42)
+    for _ in range(1450):
+        out = nav_l.step(obs['ranges_180'], obs['valid_180'], env_l.dt, obs['sim_t'],
+                         odom=None, odom_valid=False)
+        obs, _r, done, info = env_l.step((out['steer'], out['throttle']))
+        if done:
+            break
+    assert nav_l.early_turn_count == 0, 'Bao dong gia tren goc chu L: %d' % nav_l.early_turn_count
+    assert info['loop_completed'] and info['collision_count'] == 0
+
+    # 3. Chay tot ngay ca khi TAT bo nho tuong ao (thuan LiDAR khong can odom!) & voi vach chan tuy chinh
+    for wall_x in (3.25, 3.80):
+        env_c = LidarSimEnv('t_junction_deep_deadend', seed=42, max_steps=1450)
+        obs = env_c.reset('t_junction_deep_deadend', seed=42)
+        # Thay vach chan o hanh lang duoi bang vach tuy chinh tai wall_x
+        env_c.track.barriers = [b for b in env_c.track.barriers if abs(b[0] - 4.29) > 0.1]
+        env_c.track.add_barrier(wall_x, 0.0, wall_x, 0.725)
+        env_c.refresh_sensor_after_map_edit()
+        obs = env_c._get_obs()
+        nav_c = LidarGapNavigator({'use_deadend_lookahead': 1.0, 'use_anchor_memory': 0.0})
+        max_x_b = 0.0
+        for _ in range(1450):
+            out = nav_c.step(obs['ranges_180'], obs['valid_180'], env_c.dt, obs['sim_t'],
+                             odom=None, odom_valid=False)
+            obs, _r, done, info = env_c.step((out['steer'], out['throttle']))
+            if env_c.y < 0.72:
+                max_x_b = max(max_x_b, env_c.x)
+            if done:
+                break
+        assert info['loop_completed'] and info['collision_count'] == 0, (wall_x, info)
+        assert nav_c.early_turn_count >= 1 and max_x_b < 2.85, (wall_x, nav_c.early_turn_count, max_x_b)
+
+    # 4. Kiem tra dieu toc thich nghi: chay nhanh khi thang chac chan, giam toc quet cham khi sap cua / thieu tia
+    env_s = LidarSimEnv('photo_single_loop', seed=42, max_steps=1450)
+    nav_s = LidarGapNavigator({'use_adaptive_speed': 1.0})
+    obs = env_s.reset('photo_single_loop', seed=42)
+    fast_thrs, scan_thrs = [], []
+    for _ in range(1450):
+        out = nav_s.step(obs['ranges_180'], obs['valid_180'], env_s.dt, obs['sim_t'],
+                         odom=None, odom_valid=False)
+        if out['speed_state'] == 'FAST':
+            fast_thrs.append(out['throttle'])
+        elif out['speed_state'] == 'SCAN_SLOW':
+            scan_thrs.append(out['throttle'])
+        obs, _r, done, info = env_s.step((out['steer'], out['throttle']))
+        if done:
+            break
+    assert info['loop_completed'] and info['collision_count'] == 0
+    assert len(fast_thrs) >= 20 and max(fast_thrs) >= 0.28, (len(fast_thrs), fast_thrs[:5])
+    assert len(scan_thrs) >= 10 and min(scan_thrs) <= 0.17, (len(scan_thrs), scan_thrs[:5])
+    assert float(np.mean(fast_thrs)) > float(np.mean(scan_thrs)) + 0.08
+
+    print('[OK] test_proactive_deadend_lookahead_and_early_turn (U-pocket early turn, adaptive speed, 0 false L-turn)')
 
 
 def test_checkpoint_crossing_between_scans():
@@ -300,11 +384,128 @@ def test_web_ui_http_api():
             _post({'action': 'step'})
             st_p = json.loads(urlopen(base + '/api/state').read().decode('utf-8'))
             assert st_p['sim']['nav_mode'] in ('ONNX_POLICY', 'FTG_CRUISE', 'FTG_AVOID')
+
+        # Kiem thu chinh sua phan chan xe truc tiep (vach khop hem, vach tu ve, hop, tru, keo, xoa, hoan tac, reset)
+        _post({'action': 'set_scenario', 'scenario': 'photo_single_loop', 'seed': 42})
+        _post({'action': 'pause'})
+        tr0 = json.loads(urlopen(base + '/api/track').read().decode('utf-8'))['track']
+        n_bar0, n_obs0, n_cir0 = len(tr0['barriers']), len(tr0['obstacles']), len(tr0['circles'])
+        # Dat vach tu khop ngay truoc mui xe (xe start o x=3.36, y=2.90, yaw=pi -> truoc mui la x=2.80, y=2.90)
+        r_snap = _post({'action': 'add_barrier', 'snap': True, 'x': 2.80, 'y': 2.90, 'orientation': 'auto'})
+        assert r_snap['ok'] and len(r_snap['track']['barriers']) == n_bar0 + 1
+        bx0, by0, bx1, by1 = r_snap['track']['barriers'][-1]
+        assert abs(bx0 - 2.80) < 0.02 and abs(bx1 - 2.80) < 0.02 and (by1 - by0) > 0.65
+        st_after = json.loads(urlopen(base + '/api/state').read().decode('utf-8'))['sim']
+        # Tia thang phia truoc (bin 90 = 0 deg) phai nhin thay vach moi cach ~0.56m
+        front_rays = [st_after['ranges_180'][k] for k in range(86, 95) if st_after['valid_180'][k]]
+        assert front_rays and min(front_rays) < 0.80, front_rays
+
+        # Dat hop chan + tru tron + di chuyen/resize hop
+        r_obs = _post({'action': 'add_obstacle', 'cx': 1.20, 'cy': 2.90, 'w': 0.24, 'h': 0.18})
+        assert r_obs['ok'] and len(r_obs['track']['obstacles']) == n_obs0 + 1
+        r_upd = _post({'action': 'update_blocker', 'kind': 'obstacle', 'index': r_obs['index'],
+                       'data': {'cx': 1.50, 'cy': 2.95, 'w': 0.30, 'h': 0.20}})
+        assert r_upd['ok']
+        ox0, oy0, ox1, oy1 = r_upd['track']['obstacles'][r_obs['index']]
+        assert abs((ox0 + ox1) * 0.5 - 1.50) < 0.02 and abs((ox1 - ox0) - 0.30) < 0.02
+
+        r_cir = _post({'action': 'add_circle', 'cx': 5.20, 'cy': 2.90, 'r': 0.08})
+        assert r_cir['ok'] and len(r_cir['track']['circles']) == n_cir0 + 1
+
+        # Reset phai giu nguyen bo cuc da chinh
+        r_rst = _post({'action': 'reset'})
+        assert len(r_rst['track']['barriers']) == n_bar0 + 1 and len(r_rst['track']['obstacles']) == n_obs0 + 1
+
+        # Xoa + Hoan tac + Khoi phuc mac dinh
+        r_del = _post({'action': 'delete_blocker', 'kind': 'obstacle', 'index': r_obs['index']})
+        assert r_del['ok'] and len(r_del['track']['obstacles']) == n_obs0
+        r_undo = _post({'action': 'undo_track'})
+        assert r_undo['ok'] and len(r_undo['track']['obstacles']) == n_obs0 + 1
+        r_clr = _post({'action': 'clear_blockers', 'target': 'all'})
+        assert r_clr['ok'] and len(r_clr['track']['barriers']) == 0 and len(r_clr['track']['obstacles']) == 0
+        r_rest = _post({'action': 'restore_track'})
+        assert r_rest['ok'] and len(r_rest['track']['barriers']) == n_bar0 and len(r_rest['track']['obstacles']) == n_obs0
     finally:
         srv.shutdown()
         srv.server_close()
         engine.stop()
-    print('[OK] test_web_ui_http_api (GET /, /api/init, /api/state, POST auto/manual/replay)')
+    print('[OK] test_web_ui_http_api (GET /, /api/init, /api/state, /api/track, POST auto/manual/replay/blocker-editor)')
+
+
+def test_three_way_fake_turns_and_multilevel_dfs():
+    """Kiem thu phat hien cua gia 3 huong (Thang/Trai/Phai), dong bo JunctionMap & lui DFS da cap."""
+    _islands, m = _official_base_geometry()
+    W = m['W']
+    w3_far = (m['x_c1_1'] + 0.05, 0.0, m['x_c1_1'] + 0.05, m['y_b0'])
+    w4 = (m['x_c1_1'], m['y_b1'] - 0.25, m['x_c2_0'], m['y_b1'] - 0.25)
+    w5 = (m['x_c1_1'], m['y_t0'] + 0.30, m['x_c2_0'], m['y_t0'] + 0.30)
+    w6 = (m['x_c0_0'], m['y_b1'], m['x_c0_0'], m['y_t0'])
+    w_rb = (m['x_c2_1'], m['y_b1'], W, m['y_b1'])
+
+    # 1. Bo cuc nhu anh nguoi dung (w1 keo sang trai, w2 day cao): phai di thang thoat nga tu khong lui/va cham
+    env1 = LidarSimEnv('t_junction_deep_deadend', seed=42, max_steps=1300)
+    env1.reset('t_junction_deep_deadend', seed=42)
+    env1.track.barriers = [
+        (1.38, m['y_b1'], 1.38, m['y_t0']),
+        (m['x_c0_1'], 2.40, m['x_c1_0'], 2.40),
+        (4.20, 0.0, 4.20, m['y_b0']),
+        w4, w5, w6, w_rb,
+    ]
+    env1.track.rebuild_geometry()
+    env1.refresh_sensor_after_map_edit()
+    obs = env1._get_obs()
+    nav1 = LidarGapNavigator()
+    for _ in range(1300):
+        out = nav1.step(obs['ranges_180'], obs['valid_180'], env1.dt, obs['sim_t'])
+        obs, _r, done, info = env1.step((out['steer'], out['throttle']))
+        if done:
+            break
+    assert info['loop_completed'] and info['collision_count'] == 0, info
+
+    # 2. Ca 2 cua ben hong tai cross1 deu la CUA GIA (w1=1.35, East=3.55), chi thang Bac mo + DFS A3 -> A2 -> Tay
+    env2 = LidarSimEnv('t_junction_deep_deadend', seed=42, max_steps=1600)
+    env2.reset('t_junction_deep_deadend', seed=42)
+    env2.track.barriers = [
+        (1.35, m['y_b1'], 1.35, m['y_t0']),
+        (3.55, m['y_b1'], 3.55, m['y_t0']),
+        w3_far, w4, w5, w6, w_rb,
+    ]
+    env2.track.rebuild_geometry()
+    env2.refresh_sensor_after_map_edit()
+    obs = env2._get_obs()
+    nav2 = LidarGapNavigator()
+    for _ in range(1600):
+        out = nav2.step(obs['ranges_180'], obs['valid_180'], env2.dt, obs['sim_t'])
+        obs, _r, done, info = env2.step((out['steer'], out['throttle']))
+        if done:
+            break
+    logs2 = ' | '.join(e['msg'] for e in nav2.event_log)
+    assert info['loop_completed'] and info['collision_count'] == 0, (info, logs2)
+    assert 'CUA GIA BEN TRAI' in logs2 and 'CUA GIA BEN PHAI' in logs2, logs2
+    assert 'tiep tuc lui DFS' in logs2, logs2
+
+    # 3. Vach w3 dat xa ngoai tam nhin (x=5.60) -> phai lui DFS da cap A2 -> A1 va hoan thanh vong!
+    env3 = LidarSimEnv('t_junction_deep_deadend', seed=42, max_steps=1600)
+    env3.reset('t_junction_deep_deadend', seed=42)
+    env3.track.barriers = [
+        (1.35, m['y_b1'], 1.35, m['y_t0']),
+        (m['x_c0_1'], m['y_t1'], m['x_c1_0'], m['y_t1']),
+        (5.60, 0.0, 5.60, m['y_b0']),
+        w4, w5, w6, w_rb,
+    ]
+    env3.track.rebuild_geometry()
+    env3.refresh_sensor_after_map_edit()
+    obs = env3._get_obs()
+    nav3 = LidarGapNavigator()
+    for _ in range(1600):
+        out = nav3.step(obs['ranges_180'], obs['valid_180'], env3.dt, obs['sim_t'])
+        obs, _r, done, info = env3.step((out['steer'], out['throttle']))
+        if done:
+            break
+    logs3 = ' | '.join(e['msg'] for e in nav3.event_log)
+    assert info['loop_completed'] and info['collision_count'] == 0, (info, logs3)
+    assert 'tiep tuc lui DFS' in logs3, logs3
+    print('[OK] test_three_way_fake_turns_and_multilevel_dfs (custom w1/w2, 3-way fake side turns, DFS A3->A2 & A2->A1)')
 
 
 def main():
@@ -313,10 +514,12 @@ def main():
     test_checkpoint_crossing_between_scans()
     test_junction_memory_revisit_from_another_direction()
     test_anchor_backtrack_and_virtual_wall()
+    test_proactive_deadend_lookahead_and_early_turn()
+    test_three_way_fake_turns_and_multilevel_dfs()
     test_a2_left_deadend_reroute()
     test_real_dataset_calibration()
     test_web_ui_http_api()
-    print('\n=== TAT CA 8/8 TEST BUOC 2 (BAN DO NGA BA + CHECKPOINT BACKTRACK + WEB UI) PASS 100%! ===')
+    print('\n=== TAT CA 10/10 TEST BUOC 2 (LOOKAHEAD NGO CUT 3 HUONG + DFS DA CAP + CHECKPOINT + WEB UI) PASS 100%! ===')
     return 0
 
 

@@ -50,6 +50,21 @@
   .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
   .hint { font-size: 11px; color: var(--muted); background: #0f172a; border: 1px solid var(--border); padding: 7px; border-radius: 6px; line-height: 1.45; }
   .hidden { display: none; }
+  .editor-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-bottom: 7px; }
+  .tool-btn {
+    padding: 5px 8px; border-radius: 6px; border: 1px solid var(--border);
+    background: var(--card); color: var(--text); font-size: 11px; font-weight: 600; cursor: pointer;
+  }
+  .tool-btn:hover { filter: brightness(1.15); }
+  .tool-btn.active { background: #0284c7; border-color: #38bdf8; color: #fff; }
+  .tool-btn.danger.active { background: #b91c1c; border-color: #f87171; color: #fff; }
+  .tool-sep { width: 1px; height: 18px; background: var(--border); margin: 0 2px; }
+  .map-wrap { position: relative; flex: 1; min-height: 0; display: flex; }
+  .map-toast {
+    position: absolute; bottom: 8px; left: 8px; pointer-events: none;
+    background: rgba(15, 23, 42, 0.88); border: 1px solid var(--border); border-radius: 6px;
+    padding: 4px 8px; font-size: 11px; color: #cbd5e1;
+  }
 </style>
 </head>
 <body>
@@ -57,6 +72,7 @@
   <h1>JetRacer SENSE — 2D LiDAR Simulator &amp; Real Replay (jetracer_04 Calibrated)</h1>
   <div style="display:flex; gap:8px; align-items:center;">
     <span id="badge-mode" class="badge">AUTO</span>
+    <span id="badge-speed" class="badge ok">NHANH</span>
     <span id="badge-loop" class="badge warn">DANG CHAY</span>
     <span id="badge-checkpoint" class="badge hidden"></span>
   </div>
@@ -67,7 +83,21 @@
     <div class="canvas-row">
       <div class="card">
         <h2><span>Sa Ban Smart City 2D (6.80m x 3.26m | 1:1 LiDAR)</span><span id="lbl-scenario" style="color:var(--blue)"></span></h2>
-        <canvas id="cv-map"></canvas>
+        <div class="editor-bar" id="editor-bar">
+          <button class="tool-btn active" data-tool="select" onclick="setEditorTool('select')" title="Kéo vách/hộp/trụ để di chuyển; kéo 2 đầu vách để chỉnh dài/góc">✋ Kéo / Sửa</button>
+          <button class="tool-btn" data-tool="barrier_snap" onclick="setEditorTool('barrier_snap')" title="Click vào hành lang để đặt vách chắn tự khớp tường (phím R đổi hướng)">🧱 + Vách khớp hẻm</button>
+          <button class="tool-btn" data-tool="barrier_draw" onclick="setEditorTool('barrier_draw')" title="Kéo chuột từ điểm A sang B để vẽ vách tự do (giữ Shift để thẳng)">✏️ + Vẽ vách</button>
+          <button class="tool-btn" data-tool="obstacle" onclick="setEditorTool('obstacle')" title="Click lên bản đồ để đặt vật cản hộp">🟥 + Hộp chặn</button>
+          <button class="tool-btn" data-tool="circle" onclick="setEditorTool('circle')" title="Click lên bản đồ để đặt trụ tròn">🟠 + Trụ tròn</button>
+          <button class="tool-btn danger" data-tool="delete" onclick="setEditorTool('delete')" title="Click vào vách/hộp/trụ để xóa (hoặc Chuột phải ở mọi chế độ)">🗑️ Xóa</button>
+          <span class="tool-sep"></span>
+          <button class="tool-btn" id="btn-undo" onclick="undoTrack()" title="Hoàn tác (Ctrl+Z)">↩ Hoàn tác</button>
+          <button class="tool-btn" onclick="restoreTrack()" title="Khôi phục vách &amp; vật cản mặc định của kịch bản">↺ Mặc định</button>
+        </div>
+        <div class="map-wrap">
+          <canvas id="cv-map"></canvas>
+          <div class="map-toast" id="map-hint">Kéo vách/hộp để dịch chuyển • Chuột phải để xóa nhanh • Phím R xoay hướng</div>
+        </div>
         <div class="legend">
           <span><i class="dot" style="background:#22c55e"></i>Tia LiDAR that</span>
           <span><i class="dot" style="background:#f59e0b"></i>Tuong tai tao</span>
@@ -133,11 +163,51 @@
 
       <label class="chk"><input type="checkbox" id="chk-noise" checked onchange="syncFlags()"> Nhieu &amp; mat tia goc liec RPLIDAR A1M8 that</label>
       <label class="chk"><input type="checkbox" id="chk-anchor" checked onchange="syncFlags()"> Checkpoint, bộ nhớ ngã ba và tường ảo</label>
+      <label class="chk"><input type="checkbox" id="chk-lookahead" checked onchange="syncFlags()"> Ưu tiên cua sớm khi thấy ngõ cụt kín (chặn trước + 2 bên)</label>
+      <label class="chk"><input type="checkbox" id="chk-adapt-spd" checked onchange="syncFlags()"> Chạy nhanh khi chắc chắn · Giảm tốc quét khi sắp cua</label>
       <label class="chk"><input type="checkbox" id="chk-dr" onchange="syncFlags()"> Bat Domain Randomization (truot banh + nhieu)</label>
       <label class="chk"><input type="checkbox" id="chk-odom" onchange="syncFlags()"> Dung True /odom (bo tick = Odom=NO Scan-Match)</label>
 
       <div id="manual-hint" class="hint hidden" style="margin-top:6px;">
         <b>Che do Lai WASD trong Sim:</b> Giu <b>W/S</b> (tien/lui), <b>A/D</b> (trai/phai), <b>Shift</b> (cham 75%).
+      </div>
+    </div>
+
+    <div class="card" id="panel-blockers">
+      <h2><span>Chỉnh Phần Chặn Xe</span><span id="lbl-blocker-cnt" style="color:var(--amber)">--</span></h2>
+      <div class="field">
+        <label>Hướng vách tự khớp hẻm (phím R)</label>
+        <select id="sel-snap-ori" onchange="setSnapOri(this.value)">
+          <option value="auto">Tự động theo chiều hẹp của hành lang</option>
+          <option value="horizontal">Nằm ngang (trái ↔ phải)</option>
+          <option value="vertical">Thẳng đứng (trên ↕ dưới)</option>
+        </select>
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+        <div class="field">
+          <label>Rộng hộp <span id="v-obs-w">0.20m</span></label>
+          <input type="range" id="sl-obs-w" min="0.08" max="0.60" step="0.02" value="0.20" oninput="onBlockerSizeInput()">
+        </div>
+        <div class="field">
+          <label>Cao hộp <span id="v-obs-h">0.20m</span></label>
+          <input type="range" id="sl-obs-h" min="0.08" max="0.60" step="0.02" value="0.20" oninput="onBlockerSizeInput()">
+        </div>
+      </div>
+      <div class="field">
+        <label>Bán kính trụ tròn <span id="v-circ-r">0.07m</span></label>
+        <input type="range" id="sl-circ-r" min="0.015" max="0.20" step="0.005" value="0.07" oninput="onBlockerSizeInput()">
+      </div>
+      <div class="btn-row">
+        <button class="ctrl" onclick="clearBlockers('obstacles')">Xóa hộp</button>
+        <button class="ctrl" onclick="clearBlockers('barriers')">Xóa vách</button>
+        <button class="ctrl warn" onclick="clearBlockers('all')">Xóa hết</button>
+      </div>
+      <div class="btn-row" style="margin-bottom:4px;">
+        <button class="ctrl blue" onclick="saveLayout()">Lưu bố cục</button>
+        <button class="ctrl" onclick="loadLayout()">Nạp bố cục</button>
+      </div>
+      <div class="hint">
+        Bấm trực tiếp trên bản đồ để <b>thêm / kéo / xóa</b> vách chắn và hộp chặn ngay cả khi xe đang chạy. Khi bấm <b>Reset</b>, bố cục bạn đã chỉnh sẽ được giữ nguyên.
       </div>
     </div>
 
@@ -173,29 +243,146 @@
 
 <script>
 const SLIDER_SPECS = [
-  ['v_cruise', 'Ga chay thang (v_cruise)', 0.14, 0.36, 0.01],
+  ['v_cruise', 'Ga chay thang nhanh (v_cruise)', 0.16, 0.45, 0.01],
   ['v_turn', 'Ga vao cua (v_turn)', 0.12, 0.28, 0.01],
+  ['v_scan', 'Ga quet cham (v_scan)', 0.10, 0.22, 0.01],
   ['steer_gain', 'Do nhay lai (steer_gain)', 0.70, 1.80, 0.05],
   ['bubble_radius_m', 'Bong vat can (bubble m)', 0.10, 0.22, 0.005],
   ['wall_keep_dist_m', 'Giu cach tuong (m)', 0.14, 0.32, 0.01],
   ['reverse_trigger_m', 'Nguong lui (m)', 0.16, 0.32, 0.01],
   ['fov_deg', 'Goc nhin FOV (deg)', 65, 115, 5],
+  ['deadend_lookahead_m', 'Tam nhin ngo cut kin (m)', 1.0, 3.4, 0.1],
   ['junction_bias', 'Uu tien nga 3 (-1P / 0 / +1T)', -1.0, 1.0, 0.2],
 ];
 
 let INIT = null;
 let TRACK = null;
+let TRACK_REV = -1;
 let CUR_MODE = 'auto';
+let LAST_SIM_STATE = null;
 const KEYS = {w:false, s:false, a:false, d:false, shift:false};
+
+// Interactive map blocker editor state
+let EDIT_TOOL = 'select'; // 'select' | 'barrier_snap' | 'barrier_draw' | 'obstacle' | 'circle' | 'delete'
+let SNAP_ORI = 'auto';    // 'auto' | 'horizontal' | 'vertical'
+let OBS_W = 0.20, OBS_H = 0.20, CIRC_R = 0.07;
+let HOVER_HIT = null;     // {kind, index, handle?}
+let SELECTED = null;      // {kind, index}
+let MOUSE_W = null;       // {x, y, shift}
+let DRAG_STATE = null;    // {kind, index, handle, startWx, startWy, orig, pushedUndo, lastSend}
+let DRAW_START = null;    // {x, y}
+
+const TOOL_HINTS = {
+  select: 'Kéo vách/hộp/trụ để dịch chuyển (kéo 2 đầu vách để đổi độ dài/góc) • Chuột phải để xóa • Del xóa mục chọn',
+  barrier_snap: 'Click vào bất kỳ hành lang nào để chắn vách tự khớp tường • Phím R đổi hướng (Tự động/Ngang/Dọc) • Chuột phải xóa',
+  barrier_draw: 'Nhấn giữ và kéo từ điểm A đến B để vẽ vách chắn tự do (giữ Shift để thẳng ngang/dọc)',
+  obstacle: 'Click lên bản đồ để đặt hộp chặn xe • Chỉnh Rộng/Cao ở bảng bên phải (phím R đảo Rộng/Cao)',
+  circle: 'Click lên bản đồ để đặt trụ tròn chặn xe • Chỉnh Bán kính ở bảng bên phải',
+  delete: 'Click vào bất kỳ vách chắn, hộp chặn hoặc trụ tròn nào để xóa ngay',
+};
 
 async function postAct(payload) {
   const res = await fetch('/api/action', {
     method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload)
   });
   const data = await res.json();
-  if (data.track) TRACK = data.track;
+  if (data.track && !DRAG_STATE) {
+    TRACK = data.track;
+    updateBlockerCount();
+  }
+  if (data.track_rev !== undefined) TRACK_REV = data.track_rev;
+  if (data.undo_count !== undefined) updateUndoBtn(data.undo_count);
   if (data.params) syncSliders(data.params);
+  if (CUR_MODE !== 'replay' && LAST_SIM_STATE) drawTrackAndCar(LAST_SIM_STATE);
   return data;
+}
+
+function updateBlockerCount() {
+  const el = document.getElementById('lbl-blocker-cnt');
+  if (!el || !TRACK) return;
+  el.textContent = `Vách: ${(TRACK.barriers||[]).length} · Hộp: ${(TRACK.obstacles||[]).length} · Trụ: ${(TRACK.circles||[]).length}`;
+}
+
+function updateUndoBtn(cnt) {
+  const btn = document.getElementById('btn-undo');
+  if (!btn) return;
+  btn.textContent = cnt > 0 ? `↩ Hoàn tác (${cnt})` : '↩ Hoàn tác';
+  btn.disabled = cnt <= 0;
+  btn.style.opacity = cnt > 0 ? '1' : '0.5';
+}
+
+function setEditorTool(tool) {
+  EDIT_TOOL = tool;
+  DRAW_START = null;
+  DRAG_STATE = null;
+  document.querySelectorAll('#editor-bar [data-tool]').forEach(b => {
+    b.classList.toggle('active', b.getAttribute('data-tool') === tool);
+  });
+  const h = document.getElementById('map-hint');
+  if (h) h.textContent = TOOL_HINTS[tool] || '';
+  updateMapCursor();
+  if (CUR_MODE !== 'replay' && LAST_SIM_STATE) drawTrackAndCar(LAST_SIM_STATE);
+}
+
+function setSnapOri(v) {
+  SNAP_ORI = v;
+  const sel = document.getElementById('sel-snap-ori');
+  if (sel && sel.value !== v) sel.value = v;
+  if (CUR_MODE !== 'replay' && LAST_SIM_STATE) drawTrackAndCar(LAST_SIM_STATE);
+}
+
+let _sizeDebounce = null;
+function onBlockerSizeInput() {
+  OBS_W = parseFloat(document.getElementById('sl-obs-w').value);
+  OBS_H = parseFloat(document.getElementById('sl-obs-h').value);
+  CIRC_R = parseFloat(document.getElementById('sl-circ-r').value);
+  document.getElementById('v-obs-w').textContent = OBS_W.toFixed(2) + 'm';
+  document.getElementById('v-obs-h').textContent = OBS_H.toFixed(2) + 'm';
+  document.getElementById('v-circ-r').textContent = CIRC_R.toFixed(3).replace(/0$/, '') + 'm';
+  if (SELECTED && TRACK && CUR_MODE !== 'replay') {
+    if (SELECTED.kind === 'obstacle' && TRACK.obstacles[SELECTED.index]) {
+      const o = TRACK.obstacles[SELECTED.index];
+      const cx = 0.5 * (o[0] + o[2]), cy = 0.5 * (o[1] + o[3]);
+      TRACK.obstacles[SELECTED.index] = [cx - 0.5 * OBS_W, cy - 0.5 * OBS_H, cx + 0.5 * OBS_W, cy + 0.5 * OBS_H];
+      if (LAST_SIM_STATE) drawTrackAndCar(LAST_SIM_STATE);
+      clearTimeout(_sizeDebounce);
+      _sizeDebounce = setTimeout(() => {
+        postAct({action:'update_blocker', kind:'obstacle', index:SELECTED.index, data:{cx, cy, w:OBS_W, h:OBS_H}, record_undo:true});
+      }, 90);
+    } else if (SELECTED.kind === 'circle' && TRACK.circles[SELECTED.index]) {
+      const c = TRACK.circles[SELECTED.index];
+      TRACK.circles[SELECTED.index] = [c[0], c[1], CIRC_R, c[3]];
+      if (LAST_SIM_STATE) drawTrackAndCar(LAST_SIM_STATE);
+      clearTimeout(_sizeDebounce);
+      _sizeDebounce = setTimeout(() => {
+        postAct({action:'update_blocker', kind:'circle', index:SELECTED.index, data:{cx:c[0], cy:c[1], r:CIRC_R}, record_undo:true});
+      }, 90);
+    }
+  } else if (CUR_MODE !== 'replay' && LAST_SIM_STATE) {
+    drawTrackAndCar(LAST_SIM_STATE);
+  }
+}
+
+async function clearBlockers(target) {
+  SELECTED = null;
+  await postAct({action:'clear_blockers', target});
+}
+async function restoreTrack() {
+  SELECTED = null;
+  await postAct({action:'restore_track'});
+}
+async function undoTrack() {
+  SELECTED = null;
+  await postAct({action:'undo_track'});
+}
+async function saveLayout() {
+  const r = await postAct({action:'save_layout'});
+  alert(r.ok ? ('Đã lưu bố cục phần chặn xe -> ' + r.saved_to) : ('Lỗi: ' + (r.error || 'không lưu được')));
+}
+async function loadLayout() {
+  SELECTED = null;
+  const r = await postAct({action:'load_layout'});
+  if (!r.ok) alert(r.error || 'Chưa có bố cục đã lưu');
 }
 
 function buildSliders(params) {
@@ -224,12 +411,23 @@ function syncSliders(params) {
       document.getElementById('sv-' + k).textContent = Number(params[k]).toFixed(3).replace(/\.?0+$/,'');
     }
   }
+  const chkLa = document.getElementById('chk-lookahead');
+  if (chkLa && params.use_deadend_lookahead !== undefined) {
+    chkLa.checked = Number(params.use_deadend_lookahead) >= 0.5;
+  }
+  const chkSpd = document.getElementById('chk-adapt-spd');
+  if (chkSpd && params.use_adaptive_speed !== undefined) {
+    chkSpd.checked = Number(params.use_adaptive_speed) >= 0.5;
+  }
 }
 
 async function switchMode(m) {
   CUR_MODE = m;
   ['auto','manual','replay'].forEach(x => document.getElementById('tab-'+x).classList.toggle('active', x===m));
   document.getElementById('panel-sim').classList.toggle('hidden', m==='replay');
+  document.getElementById('panel-blockers').classList.toggle('hidden', m==='replay');
+  document.getElementById('editor-bar').classList.toggle('hidden', m==='replay');
+  document.getElementById('map-hint').classList.toggle('hidden', m==='replay');
   document.getElementById('panel-replay').classList.toggle('hidden', m!=='replay');
   document.getElementById('manual-hint').classList.toggle('hidden', m!=='manual');
   await postAct({action:'set_mode', mode:m});
@@ -240,6 +438,7 @@ async function changePolicy() {
   await postAct({action:'set_policy', path: p});
 }
 async function changeScenario() {
+  SELECTED = null; DRAW_START = null; DRAG_STATE = null;
   const sc = document.getElementById('sel-scenario').value;
   const seed = parseInt(document.getElementById('inp-seed').value || '42', 10);
   await postAct({action:'set_scenario', scenario: sc, seed});
@@ -253,6 +452,8 @@ function syncFlags() {
     action:'set_flags',
     realistic_noise: document.getElementById('chk-noise').checked,
     use_anchor_memory: document.getElementById('chk-anchor').checked,
+    use_deadend_lookahead: document.getElementById('chk-lookahead').checked,
+    use_adaptive_speed: document.getElementById('chk-adapt-spd').checked,
     domain_rand: document.getElementById('chk-dr').checked,
     use_true_odom: document.getElementById('chk-odom').checked,
   });
@@ -269,6 +470,34 @@ async function saveCfg() {
 function bindKeys() {
   const mapKey = k => ({'w':'w','arrowup':'w','s':'s','arrowdown':'s','a':'a','arrowleft':'a','d':'d','arrowright':'d','shift':'shift'}[k.toLowerCase()]);
   window.addEventListener('keydown', e => {
+    const tag = (e.target && e.target.tagName || '').toLowerCase();
+    const inField = tag === 'input' || tag === 'select' || tag === 'textarea';
+    if (!inField && CUR_MODE !== 'replay') {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault(); undoTrack(); return;
+      }
+      if (e.key === 'Escape') {
+        SELECTED = null; DRAW_START = null; DRAG_STATE = null; setEditorTool('select'); return;
+      }
+      if ((e.key === 'Delete' || e.key === 'Backspace') && SELECTED) {
+        e.preventDefault();
+        const del = SELECTED; SELECTED = null;
+        postAct({action:'delete_blocker', kind:del.kind, index:del.index});
+        return;
+      }
+      if (e.key.toLowerCase() === 'r') {
+        if (EDIT_TOOL === 'obstacle') {
+          const tmp = OBS_W; OBS_W = OBS_H; OBS_H = tmp;
+          document.getElementById('sl-obs-w').value = OBS_W;
+          document.getElementById('sl-obs-h').value = OBS_H;
+          onBlockerSizeInput();
+        } else {
+          const order = ['auto', 'horizontal', 'vertical'];
+          setSnapOri(order[(order.indexOf(SNAP_ORI) + 1) % order.length]);
+        }
+        return;
+      }
+    }
     const mk = mapKey(e.key);
     if (mk && CUR_MODE === 'manual') {
       e.preventDefault();
@@ -279,6 +508,279 @@ function bindKeys() {
     const mk = mapKey(e.key);
     if (mk && CUR_MODE === 'manual') {
       KEYS[mk] = false; postAct({action:'manual_keys', keys: KEYS});
+    }
+  });
+}
+
+function getMapTransform(cv) {
+  const [Wpx, Hpx] = resizeCanvas(cv);
+  if (!TRACK) return null;
+  const pad = 26;
+  const sx = (Wpx - 2 * pad) / TRACK.width_m;
+  const sy = (Hpx - 2 * pad) / TRACK.height_m;
+  const sc = Math.min(sx, sy);
+  const ox = (Wpx - TRACK.width_m * sc) * 0.5;
+  const oy = (Hpx + TRACK.height_m * sc) * 0.5;
+  const mx = x => ox + x * sc;
+  const my = y => oy - y * sc;
+  const toWorld = (clientX, clientY) => {
+    const rect = cv.getBoundingClientRect();
+    const px = (clientX - rect.left) * (cv.width / Math.max(1, rect.width));
+    const py = (clientY - rect.top) * (cv.height / Math.max(1, rect.height));
+    return {x: (px - ox) / sc, y: (oy - py) / sc};
+  };
+  return {Wpx, Hpx, sc, ox, oy, mx, my, toWorld};
+}
+
+function distPtSeg(px, py, x0, y0, x1, y1) {
+  const dx = x1 - x0, dy = y1 - y0;
+  const l2 = dx * dx + dy * dy;
+  if (l2 < 1e-9) return Math.hypot(px - x0, py - y0);
+  const t = Math.max(0, Math.min(1, ((px - x0) * dx + (py - y0) * dy) / l2));
+  return Math.hypot(px - (x0 + t * dx), py - (y0 + t * dy));
+}
+
+function hitTestBlocker(wx, wy) {
+  if (!TRACK) return null;
+  const obs = TRACK.obstacles || [];
+  for (let i = obs.length - 1; i >= 0; i--) {
+    const [x0, y0, x1, y1] = obs[i];
+    if (wx >= x0 - 0.04 && wx <= x1 + 0.04 && wy >= y0 - 0.04 && wy <= y1 + 0.04) {
+      return {kind: 'obstacle', index: i};
+    }
+  }
+  const circs = TRACK.circles || [];
+  for (let i = circs.length - 1; i >= 0; i--) {
+    const [cx, cy, r] = circs[i];
+    if (Math.hypot(wx - cx, wy - cy) <= Math.max(r + 0.05, 0.09)) {
+      return {kind: 'circle', index: i};
+    }
+  }
+  const bars = TRACK.barriers || [];
+  let bestB = null, bestD = 0.10;
+  for (let i = bars.length - 1; i >= 0; i--) {
+    const [x0, y0, x1, y1] = bars[i];
+    if (Math.hypot(wx - x0, wy - y0) <= 0.13) return {kind: 'barrier', index: i, handle: 'p0'};
+    if (Math.hypot(wx - x1, wy - y1) <= 0.13) return {kind: 'barrier', index: i, handle: 'p1'};
+    const d = distPtSeg(wx, wy, x0, y0, x1, y1);
+    if (d < bestD) { bestD = d; bestB = {kind: 'barrier', index: i, handle: 'body'}; }
+  }
+  return bestB;
+}
+
+function computeCorridorBarrierJS(x, y, orientation) {
+  if (!TRACK) return null;
+  const W = TRACK.width_m, H = TRACK.height_m;
+  if (x < 0.02 || x > W - 0.02 || y < 0.02 || y > H - 0.02) return null;
+  for (const [rx0, ry0, rx1, ry1] of TRACK.islands || []) {
+    if (x > rx0 + 0.01 && x < rx1 - 0.01 && y > ry0 + 0.01 && y < ry1 - 0.01) return null;
+  }
+  let xl = 0, xr = W, yb = 0, yt = H;
+  for (const [rx0, ry0, rx1, ry1] of TRACK.islands || []) {
+    if (y >= ry0 && y <= ry1) {
+      if (rx1 <= x) xl = Math.max(xl, rx1);
+      if (rx0 >= x) xr = Math.min(xr, rx0);
+    }
+    if (x >= rx0 && x <= rx1) {
+      if (ry1 <= y) yb = Math.max(yb, ry1);
+      if (ry0 >= y) yt = Math.min(yt, ry0);
+    }
+  }
+  const spanX = xr - xl, spanY = yt - yb;
+  const useH = orientation === 'horizontal' || (orientation === 'auto' && spanX <= spanY);
+  if (useH) {
+    if (spanX > 1.15) return [Math.max(xl, x - 0.38), y, Math.min(xr, x + 0.38), y];
+    return [xl, y, xr, y];
+  }
+  if (spanY > 1.15) return [x, Math.max(yb, y - 0.38), x, Math.min(yt, y + 0.38)];
+  return [x, yb, x, yt];
+}
+
+function updateMapCursor() {
+  const cv = document.getElementById('cv-map');
+  if (!cv) return;
+  if (CUR_MODE === 'replay') { cv.style.cursor = 'default'; return; }
+  if (DRAG_STATE) { cv.style.cursor = 'grabbing'; return; }
+  if (EDIT_TOOL === 'select') {
+    cv.style.cursor = HOVER_HIT ? 'grab' : 'default';
+  } else if (EDIT_TOOL === 'delete') {
+    cv.style.cursor = HOVER_HIT ? 'pointer' : 'not-allowed';
+  } else {
+    cv.style.cursor = 'crosshair';
+  }
+}
+
+function bindMapEditor() {
+  const cv = document.getElementById('cv-map');
+  if (!cv) return;
+
+  cv.addEventListener('contextmenu', e => {
+    if (CUR_MODE === 'replay' || !TRACK) return;
+    e.preventDefault();
+    const tf = getMapTransform(cv);
+    if (!tf) return;
+    const pt = tf.toWorld(e.clientX, e.clientY);
+    const hit = hitTestBlocker(pt.x, pt.y);
+    if (hit) {
+      if (SELECTED && SELECTED.kind === hit.kind && SELECTED.index === hit.index) SELECTED = null;
+      postAct({action:'delete_blocker', kind:hit.kind, index:hit.index});
+    }
+  });
+
+  cv.addEventListener('mousedown', e => {
+    if (e.button !== 0 || CUR_MODE === 'replay' || !TRACK) return;
+    const tf = getMapTransform(cv);
+    if (!tf) return;
+    const pt = tf.toWorld(e.clientX, e.clientY);
+    if (pt.x < -0.1 || pt.x > TRACK.width_m + 0.1 || pt.y < -0.1 || pt.y > TRACK.height_m + 0.1) return;
+    MOUSE_W = {x: pt.x, y: pt.y, shift: e.shiftKey};
+
+    if (EDIT_TOOL === 'select') {
+      const hit = hitTestBlocker(pt.x, pt.y);
+      if (hit) {
+        SELECTED = {kind: hit.kind, index: hit.index};
+        let orig = null;
+        if (hit.kind === 'barrier') orig = [...TRACK.barriers[hit.index]];
+        else if (hit.kind === 'obstacle') {
+          orig = [...TRACK.obstacles[hit.index]];
+          OBS_W = Math.round((orig[2] - orig[0]) * 100) / 100;
+          OBS_H = Math.round((orig[3] - orig[1]) * 100) / 100;
+          document.getElementById('sl-obs-w').value = OBS_W;
+          document.getElementById('sl-obs-h').value = OBS_H;
+          document.getElementById('v-obs-w').textContent = OBS_W.toFixed(2) + 'm';
+          document.getElementById('v-obs-h').textContent = OBS_H.toFixed(2) + 'm';
+        } else if (hit.kind === 'circle') {
+          orig = [...TRACK.circles[hit.index]];
+          CIRC_R = orig[2];
+          document.getElementById('sl-circ-r').value = CIRC_R;
+          document.getElementById('v-circ-r').textContent = CIRC_R.toFixed(3).replace(/0$/, '') + 'm';
+        }
+        DRAG_STATE = {
+          kind: hit.kind, index: hit.index, handle: hit.handle || 'body',
+          startWx: pt.x, startWy: pt.y, orig, pushedUndo: false, lastSend: 0, moved: false
+        };
+      } else {
+        SELECTED = null;
+      }
+      updateMapCursor();
+      if (LAST_SIM_STATE) drawTrackAndCar(LAST_SIM_STATE);
+      return;
+    }
+
+    if (EDIT_TOOL === 'barrier_snap') {
+      postAct({action:'add_barrier', snap:true, x:pt.x, y:pt.y, orientation:SNAP_ORI});
+    } else if (EDIT_TOOL === 'barrier_draw') {
+      DRAW_START = {x: Math.max(0, Math.min(TRACK.width_m, pt.x)), y: Math.max(0, Math.min(TRACK.height_m, pt.y))};
+    } else if (EDIT_TOOL === 'obstacle') {
+      postAct({action:'add_obstacle', cx:pt.x, cy:pt.y, w:OBS_W, h:OBS_H}).then(r => {
+        if (r && r.ok) SELECTED = {kind:'obstacle', index:r.index};
+      });
+    } else if (EDIT_TOOL === 'circle') {
+      postAct({action:'add_circle', cx:pt.x, cy:pt.y, r:CIRC_R}).then(r => {
+        if (r && r.ok) SELECTED = {kind:'circle', index:r.index};
+      });
+    } else if (EDIT_TOOL === 'delete') {
+      const hit = hitTestBlocker(pt.x, pt.y);
+      if (hit) {
+        if (SELECTED && SELECTED.kind === hit.kind && SELECTED.index === hit.index) SELECTED = null;
+        postAct({action:'delete_blocker', kind:hit.kind, index:hit.index});
+      }
+    }
+  });
+
+  window.addEventListener('mousemove', e => {
+    if (CUR_MODE === 'replay' || !TRACK) return;
+    const tf = getMapTransform(cv);
+    if (!tf) return;
+    const pt = tf.toWorld(e.clientX, e.clientY);
+    const inBounds = pt.x >= -0.05 && pt.x <= TRACK.width_m + 0.05 && pt.y >= -0.05 && pt.y <= TRACK.height_m + 0.05;
+    MOUSE_W = inBounds ? {x: pt.x, y: pt.y, shift: e.shiftKey} : null;
+
+    if (DRAG_STATE) {
+      const dx = pt.x - DRAG_STATE.startWx;
+      const dy = pt.y - DRAG_STATE.startWy;
+      if (Math.hypot(dx, dy) > 0.01) DRAG_STATE.moved = true;
+      const W = TRACK.width_m, H = TRACK.height_m;
+      let payloadData = null;
+      if (DRAG_STATE.kind === 'barrier') {
+        let [x0, y0, x1, y1] = DRAG_STATE.orig;
+        if (DRAG_STATE.handle === 'p0') {
+          x0 = Math.max(0, Math.min(W, x0 + dx)); y0 = Math.max(0, Math.min(H, y0 + dy));
+          if (e.shiftKey) { if (Math.abs(x0 - x1) >= Math.abs(y0 - y1)) y0 = y1; else x0 = x1; }
+        } else if (DRAG_STATE.handle === 'p1') {
+          x1 = Math.max(0, Math.min(W, x1 + dx)); y1 = Math.max(0, Math.min(H, y1 + dy));
+          if (e.shiftKey) { if (Math.abs(x1 - x0) >= Math.abs(y1 - y0)) y1 = y0; else x1 = x0; }
+        } else {
+          const minX = Math.min(x0, x1), maxX = Math.max(x0, x1);
+          const minY = Math.min(y0, y1), maxY = Math.max(y0, y1);
+          const cdx = Math.max(-minX, Math.min(W - maxX, dx));
+          const cdy = Math.max(-minY, Math.min(H - maxY, dy));
+          x0 += cdx; x1 += cdx; y0 += cdy; y1 += cdy;
+        }
+        TRACK.barriers[DRAG_STATE.index] = [x0, y0, x1, y1];
+        payloadData = {x0, y0, x1, y1};
+      } else if (DRAG_STATE.kind === 'obstacle') {
+        const [x0, y0, x1, y1] = DRAG_STATE.orig;
+        const w = x1 - x0, h = y1 - y0;
+        const cx = Math.max(0.5 * w, Math.min(W - 0.5 * w, 0.5 * (x0 + x1) + dx));
+        const cy = Math.max(0.5 * h, Math.min(H - 0.5 * h, 0.5 * (y0 + y1) + dy));
+        TRACK.obstacles[DRAG_STATE.index] = [cx - 0.5 * w, cy - 0.5 * h, cx + 0.5 * w, cy + 0.5 * h];
+        payloadData = {cx, cy, w, h};
+      } else if (DRAG_STATE.kind === 'circle') {
+        const [ocx, ocy, r, kind] = DRAG_STATE.orig;
+        const cx = Math.max(r, Math.min(W - r, ocx + dx));
+        const cy = Math.max(r, Math.min(H - r, ocy + dy));
+        TRACK.circles[DRAG_STATE.index] = [cx, cy, r, kind];
+        payloadData = {cx, cy, r};
+      }
+      DRAG_STATE.lastData = payloadData;
+      const now = performance.now();
+      if (DRAG_STATE.moved && payloadData && now - DRAG_STATE.lastSend > 65) {
+        DRAG_STATE.lastSend = now;
+        const recUndo = !DRAG_STATE.pushedUndo;
+        DRAG_STATE.pushedUndo = true;
+        postAct({action:'update_blocker', kind:DRAG_STATE.kind, index:DRAG_STATE.index, data:payloadData, record_undo:recUndo});
+      }
+      if (LAST_SIM_STATE) drawTrackAndCar(LAST_SIM_STATE);
+      return;
+    }
+
+    HOVER_HIT = inBounds ? hitTestBlocker(pt.x, pt.y) : null;
+    updateMapCursor();
+    if (LAST_SIM_STATE) drawTrackAndCar(LAST_SIM_STATE);
+  });
+
+  window.addEventListener('mouseup', e => {
+    if (DRAG_STATE) {
+      const ds = DRAG_STATE;
+      DRAG_STATE = null;
+      if (ds.moved && ds.lastData) {
+        postAct({action:'update_blocker', kind:ds.kind, index:ds.index, data:ds.lastData, record_undo:!ds.pushedUndo});
+      }
+      updateMapCursor();
+    }
+    if (DRAW_START && TRACK) {
+      const tf = getMapTransform(cv);
+      const s = DRAW_START;
+      DRAW_START = null;
+      if (tf) {
+        const pt = tf.toWorld(e.clientX, e.clientY);
+        let x1 = Math.max(0, Math.min(TRACK.width_m, pt.x));
+        let y1 = Math.max(0, Math.min(TRACK.height_m, pt.y));
+        if (e.shiftKey) {
+          if (Math.abs(x1 - s.x) >= Math.abs(y1 - s.y)) y1 = s.y; else x1 = s.x;
+        }
+        if (Math.hypot(x1 - s.x, y1 - s.y) >= 0.06) {
+          postAct({action:'add_barrier', snap:false, x0:s.x, y0:s.y, x1, y1});
+        }
+      }
+    }
+  });
+
+  cv.addEventListener('mouseleave', () => {
+    if (!DRAG_STATE && !DRAW_START) {
+      MOUSE_W = null; HOVER_HIT = null;
+      if (CUR_MODE !== 'replay' && LAST_SIM_STATE) drawTrackAndCar(LAST_SIM_STATE);
     }
   });
 }
@@ -294,19 +796,11 @@ function resizeCanvas(cv) {
 
 function drawTrackAndCar(st) {
   const cv = document.getElementById('cv-map');
-  const [Wpx, Hpx] = resizeCanvas(cv);
+  const tf = getMapTransform(cv);
+  if (!tf) return;
+  const {Wpx, Hpx, sc, mx, my} = tf;
   const ctx = cv.getContext('2d');
   ctx.clearRect(0, 0, Wpx, Hpx);
-  if (!TRACK) return;
-
-  const pad = 26;
-  const sx = (Wpx - 2 * pad) / TRACK.width_m;
-  const sy = (Hpx - 2 * pad) / TRACK.height_m;
-  const sc = Math.min(sx, sy);
-  const ox = (Wpx - TRACK.width_m * sc) * 0.5;
-  const oy = (Hpx + TRACK.height_m * sc) * 0.5;
-  const mx = x => ox + x * sc;
-  const my = y => oy - y * sc;
 
   // Mat duong den Smart City
   ctx.fillStyle = '#111827';
@@ -324,25 +818,47 @@ function drawTrackAndCar(st) {
   ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 3.5;
   ctx.strokeRect(mx(0), my(TRACK.height_m), TRACK.width_m * sc, TRACK.height_m * sc);
 
+  const isHit = (kind, i) => HOVER_HIT && HOVER_HIT.kind === kind && HOVER_HIT.index === i;
+  const isSel = (kind, i) => SELECTED && SELECTED.kind === kind && SELECTED.index === i;
+
   // Vach chan formex
-  ctx.strokeStyle = '#f1f5f9'; ctx.lineWidth = 4;
-  for (const [x0, y0, x1, y1] of TRACK.barriers) {
+  (TRACK.barriers || []).forEach(([x0, y0, x1, y1], i) => {
+    const hov = isHit('barrier', i), sel = isSel('barrier', i);
+    const delHov = hov && EDIT_TOOL === 'delete';
+    ctx.strokeStyle = delHov ? '#ef4444' : (sel || hov ? '#facc15' : '#f1f5f9');
+    ctx.lineWidth = (sel || hov) ? 5.5 : 4;
     ctx.beginPath(); ctx.moveTo(mx(x0), my(y0)); ctx.lineTo(mx(x1), my(y1)); ctx.stroke();
-  }
+    if (sel || (hov && EDIT_TOOL === 'select')) {
+      ctx.fillStyle = '#38bdf8'; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.5;
+      for (const [px, py] of [[x0, y0], [x1, y1]]) {
+        ctx.beginPath(); ctx.arc(mx(px), my(py), 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+    }
+  });
 
   // Vat can hop
-  for (const [x0, y0, x1, y1] of TRACK.obstacles) {
-    ctx.fillStyle = '#dc2626';
+  (TRACK.obstacles || []).forEach(([x0, y0, x1, y1], i) => {
+    const hov = isHit('obstacle', i), sel = isSel('obstacle', i);
+    const delHov = hov && EDIT_TOOL === 'delete';
+    ctx.fillStyle = delHov ? '#ef4444' : '#dc2626';
     ctx.fillRect(mx(x0), my(y1), (x1 - x0) * sc, (y1 - y0) * sc);
-    ctx.strokeStyle = '#fecaca'; ctx.lineWidth = 1.5;
+    ctx.strokeStyle = delHov ? '#ffffff' : (sel || hov ? '#facc15' : '#fecaca');
+    ctx.lineWidth = (sel || hov) ? 3 : 1.5;
     ctx.strokeRect(mx(x0), my(y1), (x1 - x0) * sc, (y1 - y0) * sc);
-  }
+  });
 
   // Khung sat 4 chan & tru tron
-  for (const [cx, cy, r, kind] of TRACK.circles) {
-    ctx.fillStyle = kind === 'metal_leg' ? '#fb7185' : '#f97316';
-    ctx.beginPath(); ctx.arc(mx(cx), my(cy), Math.max(4, r * sc), 0, Math.PI * 2); ctx.fill();
-  }
+  (TRACK.circles || []).forEach(([cx, cy, r, kind], i) => {
+    const hov = isHit('circle', i), sel = isSel('circle', i);
+    const delHov = hov && EDIT_TOOL === 'delete';
+    const radPx = Math.max(4, r * sc);
+    ctx.fillStyle = delHov ? '#ef4444' : (kind === 'metal_leg' ? '#fb7185' : '#f97316');
+    ctx.beginPath(); ctx.arc(mx(cx), my(cy), radPx, 0, Math.PI * 2); ctx.fill();
+    if (sel || hov) {
+      ctx.strokeStyle = delHov ? '#ffffff' : '#facc15'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(mx(cx), my(cy), radPx + 3, 0, Math.PI * 2); ctx.stroke();
+    }
+  });
 
   // Vong xuat phat / ve dich
   const [sx0, sy0] = TRACK.start_pose;
@@ -500,6 +1016,45 @@ function drawTrackAndCar(st) {
     ctx.font = 'bold 12px sans-serif';
     ctx.fillText('A' + a.id, x + 8, y - 8);
   }
+
+  // Live preview cho cong cu chinh sua phan chan xe
+  if (CUR_MODE !== 'replay' && MOUSE_W) {
+    if (EDIT_TOOL === 'barrier_snap') {
+      const seg = computeCorridorBarrierJS(MOUSE_W.x, MOUSE_W.y, SNAP_ORI);
+      if (seg) {
+        ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 4; ctx.setLineDash([7, 4]);
+        ctx.beginPath(); ctx.moveTo(mx(seg[0]), my(seg[1])); ctx.lineTo(mx(seg[2]), my(seg[3])); ctx.stroke();
+        ctx.setLineDash([]);
+        const lenCm = Math.round(Math.hypot(seg[2] - seg[0], seg[3] - seg[1]) * 100);
+        ctx.fillStyle = '#38bdf8'; ctx.font = 'bold 12px sans-serif';
+        ctx.fillText(`Vách ${lenCm} cm`, mx(MOUSE_W.x) + 10, my(MOUSE_W.y) - 10);
+      }
+    } else if (EDIT_TOOL === 'barrier_draw' && DRAW_START) {
+      let x1 = Math.max(0, Math.min(TRACK.width_m, MOUSE_W.x));
+      let y1 = Math.max(0, Math.min(TRACK.height_m, MOUSE_W.y));
+      if (MOUSE_W.shift) {
+        if (Math.abs(x1 - DRAW_START.x) >= Math.abs(y1 - DRAW_START.y)) y1 = DRAW_START.y;
+        else x1 = DRAW_START.x;
+      }
+      ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 4; ctx.setLineDash([6, 4]);
+      ctx.beginPath(); ctx.moveTo(mx(DRAW_START.x), my(DRAW_START.y)); ctx.lineTo(mx(x1), my(y1)); ctx.stroke();
+      ctx.setLineDash([]);
+      const lenCm = Math.round(Math.hypot(x1 - DRAW_START.x, y1 - DRAW_START.y) * 100);
+      ctx.fillStyle = '#38bdf8'; ctx.font = 'bold 12px sans-serif';
+      ctx.fillText(`${lenCm} cm`, mx(x1) + 10, my(y1) - 10);
+    } else if (EDIT_TOOL === 'obstacle') {
+      ctx.fillStyle = 'rgba(220, 38, 38, 0.45)';
+      ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2; ctx.setLineDash([5, 3]);
+      ctx.fillRect(mx(MOUSE_W.x - 0.5 * OBS_W), my(MOUSE_W.y + 0.5 * OBS_H), OBS_W * sc, OBS_H * sc);
+      ctx.strokeRect(mx(MOUSE_W.x - 0.5 * OBS_W), my(MOUSE_W.y + 0.5 * OBS_H), OBS_W * sc, OBS_H * sc);
+      ctx.setLineDash([]);
+    } else if (EDIT_TOOL === 'circle') {
+      ctx.fillStyle = 'rgba(249, 115, 22, 0.45)';
+      ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2; ctx.setLineDash([5, 3]);
+      ctx.beginPath(); ctx.arc(mx(MOUSE_W.x), my(MOUSE_W.y), Math.max(4, CIRC_R * sc), 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
+    }
+  }
 }
 
 function drawReplayTraj(rp) {
@@ -635,6 +1190,14 @@ function updateUI(data) {
 
   const s = data.sim;
   if (!s) return;
+  LAST_SIM_STATE = s;
+  if (data.undo_count !== undefined) updateUndoBtn(data.undo_count);
+  if (data.track_rev !== undefined && data.track_rev !== TRACK_REV && !DRAG_STATE) {
+    TRACK_REV = data.track_rev;
+    fetch('/api/track').then(r => r.json()).then(td => {
+      if (td.track) { TRACK = td.track; updateBlockerCount(); }
+    }).catch(() => {});
+  }
   const cp = s.checkpoint;
   if (cp && data.mode === 'auto') {
     const [label, tone] = {
@@ -648,6 +1211,25 @@ function updateUI(data) {
       cp.along_m.toFixed(2) + ' m · ngang ' + cp.lateral_m.toFixed(2) + ' m';
   }
   document.getElementById('badge-mode').textContent = data.mode === 'manual' ? 'MANUAL WASD' : s.nav_mode;
+  const spBadge = document.getElementById('badge-speed');
+  if (spBadge) {
+    if (data.mode === 'manual') {
+      spBadge.className = 'badge';
+      spBadge.textContent = 'WASD';
+    } else {
+      const ss = s.speed_state || 'CRUISE';
+      const sr = s.speed_reason ? (' · ' + s.speed_reason) : '';
+      const spMap = {
+        FAST: ['NHANH', 'ok'],
+        CRUISE: ['VUA', ''],
+        SCAN_SLOW: ['QUET CHAM', 'warn'],
+        TURN: ['CUA / NE', 'warn'],
+      };
+      const [lbl, cls] = spMap[ss] || [ss, ''];
+      spBadge.className = 'badge' + (cls ? ' ' + cls : '');
+      spBadge.textContent = lbl + sr;
+    }
+  }
   const lp = document.getElementById('badge-loop');
   if (s.loop_completed) { lp.textContent = 'HOAN THANH VONG!'; lp.className = 'badge ok'; }
   else if (s.collision_count > 0) { lp.textContent = 'VA CHAM (' + s.collision_count + ')'; lp.className = 'badge err'; }
@@ -685,6 +1267,9 @@ async function poll() {
 async function boot() {
   INIT = await (await fetch('/api/init')).json();
   TRACK = INIT.track;
+  TRACK_REV = INIT.track_rev || 0;
+  updateBlockerCount();
+  updateUndoBtn(INIT.undo_count || 0);
   const selPol = document.getElementById('sel-policy');
   (INIT.policies || []).forEach(pol => {
     const opt = document.createElement('option'); opt.value = pol.path; opt.textContent = pol.name;
@@ -707,6 +1292,8 @@ async function boot() {
   });
   buildSliders(INIT.params || {});
   bindKeys();
+  bindMapEditor();
+  setEditorTool('select');
   poll();
 }
 boot();

@@ -122,13 +122,22 @@ class TrackMap(object):
         self.height_m = float(height_m)
         self.start_pose = (float(start_pose[0]), float(start_pose[1]), float(start_pose[2]))
         self.islands = list(islands or [])       # list of (x0, y0, x1, y1)
-        self.barriers = list(barriers or [])     # list of (x0, y0, x1, y1) blocking walls
-        self.obstacles = list(obstacles or [])   # list of (x0, y0, x1, y1) box obstacles
-        self.circles = list(circles or [])       # list of (cx, cy, r, kind)
+        self.barriers = [tuple(float(v) for v in b) for b in (barriers or [])]
+        self.obstacles = [tuple(float(v) for v in o) for o in (obstacles or [])]
+        self.circles = [(float(c[0]), float(c[1]), float(c[2]),
+                         str(c[3]) if len(c) > 3 else 'pole') for c in (circles or [])]
         self.extra_segments = list(extra_segments or [])
         self.waypoints = list(waypoints or [])   # optional reference loop waypoints [(x, y), ...]
         self.description = str(description)
 
+        # Luu ban goc cua kich ban de khoi phuc khi nguoi dung bam "Mac dinh"
+        self._default_barriers = list(self.barriers)
+        self._default_obstacles = list(self.obstacles)
+        self._default_circles = list(self.circles)
+        self.rebuild_geometry()
+
+    def rebuild_geometry(self):
+        """Xay dung lai mang NumPy segments/AABB sau khi chinh sua vach chan hoac vat can."""
         segs = []
         # Tuong bao ngoai hinh chu nhat (dung nhu anh that sa ban thi)
         segs.extend(_rect_segments(0.0, 0.0, self.width_m, self.height_m))
@@ -165,6 +174,169 @@ class TrackMap(object):
             self._s_ax = self._s_ay = self._s_dx = self._s_dy = np.zeros(0, dtype=np.float32)
             self._s_len = self._s_tx = self._s_ty = np.zeros(0, dtype=np.float32)
             self._s_xmin = self._s_xmax = self._s_ymin = self._s_ymax = np.zeros(0, dtype=np.float32)
+
+    def snapshot_blockers(self):
+        return {
+            'barriers': [list(b) for b in self.barriers],
+            'obstacles': [list(o) for o in self.obstacles],
+            'circles': [list(c) for c in self.circles],
+        }
+
+    def load_blockers(self, snap):
+        self.barriers = [tuple(float(v) for v in b[:4]) for b in snap.get('barriers', [])]
+        self.obstacles = [tuple(float(v) for v in o[:4]) for o in snap.get('obstacles', [])]
+        self.circles = [(float(c[0]), float(c[1]), float(c[2]),
+                         str(c[3]) if len(c) > 3 else 'cylinder') for c in snap.get('circles', [])]
+        self.rebuild_geometry()
+
+    def is_inside_island(self, x, y, margin=0.01):
+        for rx0, ry0, rx1, ry1 in self.islands:
+            if (rx0 + margin) < x < (rx1 - margin) and (ry0 + margin) < y < (ry1 - margin):
+                return True
+        return False
+
+    def compute_corridor_barrier(self, x, y, orientation='auto'):
+        """Tinh doan vach chan tu khop hai ben tuong hanh lang tai diem (x, y)."""
+        x = max(0.02, min(self.width_m - 0.02, float(x)))
+        y = max(0.02, min(self.height_m - 0.02, float(y)))
+        if self.is_inside_island(x, y):
+            return None
+        x_l, x_r = 0.0, self.width_m
+        y_b, y_t = 0.0, self.height_m
+        for rx0, ry0, rx1, ry1 in self.islands:
+            if ry0 <= y <= ry1:
+                if rx1 <= x:
+                    x_l = max(x_l, rx1)
+                if rx0 >= x:
+                    x_r = min(x_r, rx0)
+            if rx0 <= x <= rx1:
+                if ry1 <= y:
+                    y_b = max(y_b, ry1)
+                if ry0 >= y:
+                    y_t = min(y_t, ry0)
+        span_x = x_r - x_l
+        span_y = y_t - y_b
+        ori = str(orientation or 'auto').lower()
+        use_horiz = (ori == 'horizontal') or (ori == 'auto' and span_x <= span_y)
+        max_len = 1.15
+        if use_horiz:
+            if span_x > max_len:
+                half = 0.38
+                x0 = max(x_l, x - half)
+                x1 = min(x_r, x + half)
+            else:
+                x0, x1 = x_l, x_r
+            return (round(x0, 3), round(y, 3), round(x1, 3), round(y, 3))
+        if span_y > max_len:
+            half = 0.38
+            y0 = max(y_b, y - half)
+            y1 = min(y_t, y + half)
+        else:
+            y0, y1 = y_b, y_t
+        return (round(x, 3), round(y0, 3), round(x, 3), round(y1, 3))
+
+    def add_barrier(self, x0, y0, x1, y1):
+        x0 = max(0.0, min(self.width_m, float(x0)))
+        y0 = max(0.0, min(self.height_m, float(y0)))
+        x1 = max(0.0, min(self.width_m, float(x1)))
+        y1 = max(0.0, min(self.height_m, float(y1)))
+        if math.hypot(x1 - x0, y1 - y0) < 0.06:
+            return None
+        seg = (round(x0, 3), round(y0, 3), round(x1, 3), round(y1, 3))
+        self.barriers.append(seg)
+        self.rebuild_geometry()
+        return len(self.barriers) - 1
+
+    def add_obstacle(self, cx, cy, w=0.20, h=0.20):
+        w = max(0.06, min(1.20, float(w)))
+        h = max(0.06, min(1.20, float(h)))
+        cx = max(0.5 * w, min(self.width_m - 0.5 * w, float(cx)))
+        cy = max(0.5 * h, min(self.height_m - 0.5 * h, float(cy)))
+        box = (round(cx - 0.5 * w, 3), round(cy - 0.5 * h, 3),
+               round(cx + 0.5 * w, 3), round(cy + 0.5 * h, 3))
+        self.obstacles.append(box)
+        self.rebuild_geometry()
+        return len(self.obstacles) - 1
+
+    def add_circle(self, cx, cy, r=0.07, kind='cylinder'):
+        r = max(0.012, min(0.35, float(r)))
+        cx = max(r, min(self.width_m - r, float(cx)))
+        cy = max(r, min(self.height_m - r, float(cy)))
+        item = (round(cx, 3), round(cy, 3), round(r, 3), str(kind or 'cylinder'))
+        self.circles.append(item)
+        self.rebuild_geometry()
+        return len(self.circles) - 1
+
+    def update_blocker(self, kind, idx, data):
+        idx = int(idx)
+        if kind == 'barrier' and 0 <= idx < len(self.barriers):
+            x0 = max(0.0, min(self.width_m, float(data['x0'])))
+            y0 = max(0.0, min(self.height_m, float(data['y0'])))
+            x1 = max(0.0, min(self.width_m, float(data['x1'])))
+            y1 = max(0.0, min(self.height_m, float(data['y1'])))
+            if math.hypot(x1 - x0, y1 - y0) < 0.06:
+                return False
+            self.barriers[idx] = (round(x0, 3), round(y0, 3), round(x1, 3), round(y1, 3))
+            self.rebuild_geometry()
+            return True
+        if kind == 'obstacle' and 0 <= idx < len(self.obstacles):
+            ox0, oy0, ox1, oy1 = self.obstacles[idx]
+            w = float(data.get('w', ox1 - ox0))
+            h = float(data.get('h', oy1 - oy0))
+            w = max(0.06, min(1.20, w))
+            h = max(0.06, min(1.20, h))
+            cx = float(data.get('cx', 0.5 * (ox0 + ox1)))
+            cy = float(data.get('cy', 0.5 * (oy0 + oy1)))
+            cx = max(0.5 * w, min(self.width_m - 0.5 * w, cx))
+            cy = max(0.5 * h, min(self.height_m - 0.5 * h, cy))
+            self.obstacles[idx] = (round(cx - 0.5 * w, 3), round(cy - 0.5 * h, 3),
+                                   round(cx + 0.5 * w, 3), round(cy + 0.5 * h, 3))
+            self.rebuild_geometry()
+            return True
+        if kind == 'circle' and 0 <= idx < len(self.circles):
+            ocx, ocy, orad, okind = self.circles[idx]
+            r = max(0.012, min(0.35, float(data.get('r', orad))))
+            cx = max(r, min(self.width_m - r, float(data.get('cx', ocx))))
+            cy = max(r, min(self.height_m - r, float(data.get('cy', ocy))))
+            self.circles[idx] = (round(cx, 3), round(cy, 3), round(r, 3), okind)
+            self.rebuild_geometry()
+            return True
+        return False
+
+    def delete_blocker(self, kind, idx):
+        idx = int(idx)
+        if kind == 'barrier' and 0 <= idx < len(self.barriers):
+            self.barriers.pop(idx)
+            self.rebuild_geometry()
+            return True
+        if kind == 'obstacle' and 0 <= idx < len(self.obstacles):
+            self.obstacles.pop(idx)
+            self.rebuild_geometry()
+            return True
+        if kind == 'circle' and 0 <= idx < len(self.circles):
+            self.circles.pop(idx)
+            self.rebuild_geometry()
+            return True
+        return False
+
+    def clear_blockers(self, target='all'):
+        t = str(target or 'all').lower()
+        if t in ('barriers', 'all'):
+            self.barriers = []
+        if t in ('obstacles', 'all'):
+            self.obstacles = []
+        if t == 'all':
+            # Giu lai 4 chan khung sat mac dinh, chi xoa cac tru them tay (hoac xoa het neu target='circles')
+            self.circles = [c for c in self.circles if c[3] == 'metal_leg']
+        elif t == 'circles':
+            self.circles = []
+        self.rebuild_geometry()
+
+    def restore_default_blockers(self):
+        self.barriers = list(self._default_barriers)
+        self.obstacles = list(self._default_obstacles)
+        self.circles = list(self._default_circles)
+        self.rebuild_geometry()
 
     def to_dict(self):
         return {
@@ -980,7 +1152,7 @@ class LidarSimEnv(object):
             self.sen['grazing_drop_max'] = float(self.rng.uniform(0.50, 0.85))
             self.sen['angle_offset_deg'] = float(self.rng.uniform(-2.5, 2.5))
 
-    def reset(self, scenario=None, seed=None, start_pose=None):
+    def reset(self, scenario=None, seed=None, start_pose=None, keep_track=False):
         if scenario is not None:
             self.scenario = str(scenario)
         if seed is not None:
@@ -988,7 +1160,9 @@ class LidarSimEnv(object):
             self.rng = np.random.RandomState(self.seed)
 
         self._apply_domain_randomization()
-        if self._custom_map is not None and scenario is None:
+        if keep_track and getattr(self, 'track', None) is not None:
+            self.track.rebuild_geometry()
+        elif self._custom_map is not None and scenario is None:
             self.track = self._custom_map
         else:
             self.track = build_scenario(self.scenario, seed=self.seed)
@@ -1034,6 +1208,13 @@ class LidarSimEnv(object):
         self.last_valid_180 = v180
         return self._get_obs()
 
+    def refresh_sensor_after_map_edit(self):
+        """Cap nhat ngay tia LiDAR & khe an toan sau khi nguoi dung chinh sua vat can."""
+        self.curr_clearance_m, self.in_collision = self._check_pose_clearance(self.x, self.y, self.yaw)
+        r180, v180 = self.scan_lidar()
+        self.last_ranges_180 = r180
+        self.last_valid_180 = v180
+
     def _car_obb_corners(self, x, y, yaw):
         hl = 0.5 * float(self.veh['length_m'])
         hw = 0.5 * float(self.veh['width_m'])
@@ -1057,6 +1238,11 @@ class LidarSimEnv(object):
         if not hit:
             for rx0, ry0, rx1, ry1 in self.track.islands:
                 if rx0 <= x <= rx1 and ry0 <= y <= ry1:
+                    hit = True
+                    break
+        if not hit:
+            for ox0, oy0, ox1, oy1 in self.track.obstacles:
+                if ox0 <= x <= ox1 and oy0 <= y <= oy1:
                     hit = True
                     break
 

@@ -52,6 +52,7 @@ DEFAULT_HTML = os.path.join(SIM_DIR, 'sim_sense_app.html')
 DEFAULT_DATA_DIR = os.path.join(SENSE_DIR, 'data', 'sense_lidar')
 DEFAULT_CALIB_JSON = os.path.join(SENSE_DIR, 'configs', 'sim_calibration.json')
 DEFAULT_BENCH_JSON = os.path.join(SIM_DIR, 'benchmark_sense_results.json')
+DEFAULT_CUSTOM_LAYOUT_JSON = os.path.join(SENSE_DIR, 'configs', 'custom_track_layout.json')
 SIM_SCENARIO_NAMES = SCENARIO_NAMES + [A2_LEFT_DEADEND]
 
 
@@ -212,6 +213,8 @@ class SimSenseEngine(object):
         self._last_nav_out = None
         self._last_infer_ms = 0.0
         self._est_world_traj = []
+        self._undo_stack = []
+        self._track_rev = 0
 
         # Manual WASD state
         self._manual_keys = {'w': False, 's': False, 'a': False, 'd': False, 'shift': False}
@@ -219,6 +222,8 @@ class SimSenseEngine(object):
         self._manual_thr = 0.0
 
         self._reset_sim_locked()
+        if self.env.scenario == A2_LEFT_DEADEND:
+            self.nav.update_params({'use_deadend_lookahead': 0.0})
         self._stop_evt = threading.Event()
         self._thread = threading.Thread(target=self._loop, daemon=True)
         self._thread.start()
@@ -247,10 +252,31 @@ class SimSenseEngine(object):
             return calibrate_from_dataset(self.data_dir, DEFAULT_CALIB_JSON)
         return None
 
-    def _reset_sim_locked(self):
+    def _push_undo_locked(self):
+        self._undo_stack.append(self.env.track.snapshot_blockers())
+        if len(self._undo_stack) > 40:
+            self._undo_stack = self._undo_stack[-40:]
+
+    def _track_edit_resp_locked(self, ok=True, extra=None):
+        self._track_rev += 1
+        self.env.refresh_sensor_after_map_edit()
+        resp = {
+            'ok': bool(ok),
+            'track': self.env.track.to_dict(),
+            'track_rev': self._track_rev,
+            'undo_count': len(self._undo_stack),
+        }
+        if extra:
+            resp.update(extra)
+        return resp
+
+    def _reset_sim_locked(self, keep_track=False):
         self.env.base_sensor['realistic_noise'] = self.realistic_noise
         self.env.domain_randomization = self.domain_rand
-        obs = self.env.reset(scenario=self.env.scenario, seed=self.env.seed)
+        obs = self.env.reset(scenario=self.env.scenario, seed=self.env.seed, keep_track=keep_track)
+        if not keep_track:
+            self._undo_stack = []
+            self._track_rev += 1
         self.nav.reset()
         self._demo_turn_pending = self.env.scenario == A2_LEFT_DEADEND
         self._est_world_traj = [(round(self.env.start_x, 3), round(self.env.start_y, 3))]
@@ -352,6 +378,9 @@ class SimSenseEngine(object):
                 'params': dict(self.nav.params),
                 'calib': self.calib,
                 'track': self.env.track.to_dict(),
+                'track_rev': self._track_rev,
+                'undo_count': len(self._undo_stack),
+                'has_saved_layout': os.path.isfile(DEFAULT_CUSTOM_LAYOUT_JSON),
                 'mode': self.mode,
                 'scenario': self.env.scenario,
                 'seed': self.env.seed,
@@ -379,6 +408,9 @@ class SimSenseEngine(object):
             st['nav_steer'] = out.get('steer', 0.0)
             st['nav_throttle'] = out.get('throttle', 0.0)
             st['target_deg'] = out.get('target_deg', 0.0)
+            st['speed_state'] = out.get('speed_state', 'CRUISE')
+            st['speed_conf'] = out.get('speed_conf', 0.5)
+            st['speed_reason'] = out.get('speed_reason', '')
             st['stats'] = out.get('stats', {})
             st['nav_travel_m'] = out.get('travel_dist_m', 0.0)
             st['nav_loop_completed'] = out.get('loop_completed', False)
@@ -431,6 +463,8 @@ class SimSenseEngine(object):
                 'realistic_noise': self.realistic_noise,
                 'domain_rand': self.domain_rand,
                 'use_true_odom': self.use_true_odom,
+                'track_rev': self._track_rev,
+                'undo_count': len(self._undo_stack),
                 'sim': st,
             }
 
@@ -453,8 +487,11 @@ class SimSenseEngine(object):
                 if self.mode == 'replay' and self.replayer is not None:
                     self.replayer.reset(nav_params=self.nav.params)
                 else:
-                    self._reset_sim_locked()
+                    keep_track = bool(body.get('keep_track', True))
+                    self._reset_sim_locked(keep_track=keep_track)
                 self.running = True
+                return {'ok': True, 'track': self.env.track.to_dict(), 'track_rev': self._track_rev,
+                        'undo_count': len(self._undo_stack)}
             elif act == 'set_mode':
                 m = str(body.get('mode', 'auto'))
                 if m in ('auto', 'manual', 'replay'):
@@ -472,9 +509,14 @@ class SimSenseEngine(object):
                         self.nav.update_params({'junction_bias': 0.8})
                     elif sc != 'photo_layout' and abs(self.nav.params.get('junction_bias', 0.0) - 0.8) < 0.01:
                         self.nav.update_params({'junction_bias': 0.0})
-                    self._reset_sim_locked()
+                    if sc == A2_LEFT_DEADEND:
+                        self.nav.update_params({'use_deadend_lookahead': 0.0})
+                    else:
+                        self.nav.update_params({'use_deadend_lookahead': 1.0})
+                    self._reset_sim_locked(keep_track=False)
                     self.running = (self.mode == 'auto')
-                return {'ok': True, 'track': self.env.track.to_dict(), 'params': dict(self.nav.params)}
+                return {'ok': True, 'track': self.env.track.to_dict(), 'track_rev': self._track_rev,
+                        'undo_count': len(self._undo_stack), 'params': dict(self.nav.params)}
             elif act == 'set_policy':
                 p = str(body.get('path', ''))
                 if p and os.path.isfile(p):
@@ -504,6 +546,10 @@ class SimSenseEngine(object):
                     self.use_true_odom = bool(body['use_true_odom'])
                 if 'use_anchor_memory' in body:
                     self.nav.update_params({'use_anchor_memory': 1.0 if body['use_anchor_memory'] else 0.0})
+                if 'use_deadend_lookahead' in body:
+                    self.nav.update_params({'use_deadend_lookahead': 1.0 if body['use_deadend_lookahead'] else 0.0})
+                if 'use_adaptive_speed' in body:
+                    self.nav.update_params({'use_adaptive_speed': 1.0 if body['use_adaptive_speed'] else 0.0})
                 if 'speed_mult' in body:
                     self.speed_mult = float(body['speed_mult'])
                 self.env.base_sensor['realistic_noise'] = self.realistic_noise
@@ -527,6 +573,103 @@ class SimSenseEngine(object):
             elif act == 'replay_seek':
                 if self.replayer is not None:
                     self.replayer.seek(int(body.get('frame', 0)))
+            elif act == 'add_barrier':
+                if body.get('snap', False):
+                    seg = self.env.track.compute_corridor_barrier(
+                        body.get('x', 0.0), body.get('y', 0.0),
+                        orientation=body.get('orientation', 'auto'),
+                    )
+                    if seg is None:
+                        return {'ok': False, 'error': 'Diem chon nam trong dao'}
+                    self._push_undo_locked()
+                    idx = self.env.track.add_barrier(*seg)
+                else:
+                    x0, y0 = float(body.get('x0', 0.0)), float(body.get('y0', 0.0))
+                    x1, y1 = float(body.get('x1', 0.0)), float(body.get('y1', 0.0))
+                    if math.hypot(x1 - x0, y1 - y0) < 0.06:
+                        return {'ok': False, 'error': 'Vach chan qua ngan (< 6cm)'}
+                    self._push_undo_locked()
+                    idx = self.env.track.add_barrier(x0, y0, x1, y1)
+                if idx is None:
+                    self._undo_stack.pop()
+                    return {'ok': False, 'error': 'Khong them duoc vach chan'}
+                return self._track_edit_resp_locked(True, {'kind': 'barrier', 'index': idx})
+            elif act == 'add_obstacle':
+                self._push_undo_locked()
+                idx = self.env.track.add_obstacle(
+                    body.get('cx', 0.0), body.get('cy', 0.0),
+                    w=body.get('w', 0.20), h=body.get('h', 0.20),
+                )
+                return self._track_edit_resp_locked(True, {'kind': 'obstacle', 'index': idx})
+            elif act == 'add_circle':
+                self._push_undo_locked()
+                idx = self.env.track.add_circle(
+                    body.get('cx', 0.0), body.get('cy', 0.0),
+                    r=body.get('r', 0.07), kind=body.get('kind', 'cylinder'),
+                )
+                return self._track_edit_resp_locked(True, {'kind': 'circle', 'index': idx})
+            elif act == 'update_blocker':
+                kind = str(body.get('kind', ''))
+                idx = int(body.get('index', -1))
+                data = body.get('data', {})
+                record_undo = bool(body.get('record_undo', True))
+                prev = self.env.track.snapshot_blockers() if record_undo else None
+                ok = self.env.track.update_blocker(kind, idx, data)
+                if not ok:
+                    return {'ok': False, 'error': 'Khong cap nhat duoc vat can'}
+                if record_undo and prev is not None:
+                    self._undo_stack.append(prev)
+                    if len(self._undo_stack) > 40:
+                        self._undo_stack = self._undo_stack[-40:]
+                return self._track_edit_resp_locked(True, {'kind': kind, 'index': idx})
+            elif act == 'delete_blocker':
+                kind = str(body.get('kind', ''))
+                idx = int(body.get('index', -1))
+                prev = self.env.track.snapshot_blockers()
+                if not self.env.track.delete_blocker(kind, idx):
+                    return {'ok': False, 'error': 'Khong tim thay vat can de xoa'}
+                self._undo_stack.append(prev)
+                if len(self._undo_stack) > 40:
+                    self._undo_stack = self._undo_stack[-40:]
+                return self._track_edit_resp_locked(True)
+            elif act == 'clear_blockers':
+                self._push_undo_locked()
+                self.env.track.clear_blockers(target=body.get('target', 'all'))
+                return self._track_edit_resp_locked(True)
+            elif act == 'restore_track':
+                self._push_undo_locked()
+                self.env.track.restore_default_blockers()
+                return self._track_edit_resp_locked(True)
+            elif act == 'undo_track':
+                if not self._undo_stack:
+                    return {'ok': False, 'error': 'Khong con thao tac de hoan tac'}
+                snap = self._undo_stack.pop()
+                self.env.track.load_blockers(snap)
+                return self._track_edit_resp_locked(True)
+            elif act == 'save_layout':
+                try:
+                    os.makedirs(os.path.dirname(DEFAULT_CUSTOM_LAYOUT_JSON), exist_ok=True)
+                    payload = {
+                        'scenario': self.env.scenario,
+                        'seed': self.env.seed,
+                        'blockers': self.env.track.snapshot_blockers(),
+                    }
+                    with open(DEFAULT_CUSTOM_LAYOUT_JSON, 'w', encoding='utf-8') as f:
+                        json.dump(payload, f, indent=2)
+                    return {'ok': True, 'saved_to': DEFAULT_CUSTOM_LAYOUT_JSON}
+                except Exception as exc:
+                    return {'ok': False, 'error': str(exc)}
+            elif act == 'load_layout':
+                if not os.path.isfile(DEFAULT_CUSTOM_LAYOUT_JSON):
+                    return {'ok': False, 'error': 'Chua co file bo cuc da luu'}
+                try:
+                    with open(DEFAULT_CUSTOM_LAYOUT_JSON, 'r', encoding='utf-8') as f:
+                        payload = json.load(f)
+                    self._push_undo_locked()
+                    self.env.track.load_blockers(payload.get('blockers', {}))
+                    return self._track_edit_resp_locked(True)
+                except Exception as exc:
+                    return {'ok': False, 'error': str(exc)}
             elif act == 'save_config':
                 try:
                     cfg = load_sense_config()
@@ -575,6 +718,13 @@ def _make_handler(engine, html_path):
                 self._send_json(engine.init_payload())
             elif path == '/api/state':
                 self._send_json(engine.state_payload())
+            elif path == '/api/track':
+                with engine.lock:
+                    self._send_json({
+                        'track': engine.env.track.to_dict(),
+                        'track_rev': engine._track_rev,
+                        'undo_count': len(engine._undo_stack),
+                    })
             else:
                 self.send_error(404)
 
