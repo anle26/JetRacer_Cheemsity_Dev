@@ -473,7 +473,7 @@ def test_three_way_fake_turns_and_multilevel_dfs():
     env2.track.rebuild_geometry()
     env2.refresh_sensor_after_map_edit()
     obs = env2._get_obs()
-    nav2 = LidarGapNavigator()
+    nav2 = LidarGapNavigator(params={'use_deadend_lookahead': 1.0})
     for _ in range(1600):
         out = nav2.step(obs['ranges_180'], obs['valid_180'], env2.dt, obs['sim_t'])
         obs, _r, done, info = env2.step((out['steer'], out['throttle']))
@@ -540,24 +540,31 @@ def test_reallife_weak_formex_lidar_hybrid_v3():
     assert fm2[45] == 3 and abs(float(fr2[45]) - 2.00) < 0.06, (int(fm2[45]), float(fr2[45]))
 
     # 2. Chay vong kin tren 4 kich ban kho voi LiDAR Formex yeu nang (reallife_extreme)
-    for sc in ('reallife_formex_track', 'photo_layout', 'slalom_narrow', 't_junction_deep_deadend'):
+    for sc in ('reallife_formex_track', 'photo_t_deadend_branch2', 'photo_layout', 'slalom_narrow', 't_junction_deep_deadend'):
         env = LidarSimEnv(sc, seed=42, max_steps=1600, sensor_spec={'sensor_profile': 'reallife_extreme'})
         obs = env.reset(sc, seed=42)
         p = {'junction_bias': 0.8} if sc == 'photo_layout' else {}
         nav = LidarGapNavigator(params=p)
         tmp_used = 0
         pinned_max = 0
+        saved_snap_max = 0
         for _ in range(1600):
             out = nav.step(obs['ranges_180'], obs['valid_180'], env.dt, obs['sim_t'])
             if out.get('temporal_pts', 0) > 0:
                 tmp_used += 1
             pinned_max = max(pinned_max, int(out.get('pinned_cells', 0)))
+            for a in nav.anchors:
+                saved_snap_max = max(saved_snap_max, len(a.get('map_snapshot', [])))
             obs, _r, done, info = env.step((out['steer'], out['throttle']))
             if done:
                 break
         assert info['loop_completed'] and info['collision_count'] == 0, (sc, info)
         assert tmp_used >= 20 and pinned_max >= 30, (sc, tmp_used, pinned_max)
-    print('[OK] test_reallife_weak_formex_lidar_hybrid_v3 (PersistentMap 20s pin + live clear + reallife_extreme 0 col)')
+        if sc == 'photo_t_deadend_branch2':
+            logs_p = ' | '.join(e['msg'] for e in nav.event_log)
+            assert saved_snap_max >= 20, (sc, saved_snap_max)
+            assert 'nap ' in logs_p and 'diem map' in logs_p, logs_p
+    print('[OK] test_reallife_weak_formex_lidar_hybrid_v3 (PersistentMap 20s pin + JunctionMap snapshot/restore + reallife_extreme 0 col)')
 
 
 def main():

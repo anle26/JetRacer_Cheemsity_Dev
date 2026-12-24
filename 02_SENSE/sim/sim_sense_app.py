@@ -437,13 +437,22 @@ class SimSenseEngine(object):
             def _to_w(lx, ly):
                 return (round(sx0 + lx * c0 - ly * s0, 3), round(sy0 + lx * s0 + ly * c0, 3))
             st['anchors'] = []
+            saved_map_world = []
             for anchor in self.nav.anchors:
                 ax, ay = _to_w(anchor['x'], anchor['y'])
+                snap_list = anchor.get('map_snapshot') or []
                 st['anchors'].append({
                     'id': anchor['id'], 'x': ax, 'y': ay,
                     'junction_id': anchor.get('junction_id'),
                     'yaw': self.env.start_yaw + anchor['yaw'], 'uses': anchor['uses'],
+                    'map_pts': len(snap_list),
                 })
+                if snap_list:
+                    step_s = max(1, len(snap_list) // 180)
+                    for px, py, lo in snap_list[::step_s]:
+                        wx_s, wy_s = _to_w(px, py)
+                        saved_map_world.append([wx_s, wy_s, round(float(lo), 1)])
+            st['saved_map_pts'] = saved_map_world[:420]
             junction_map = self.nav.junction_map
             st['junctions'] = []
             st['current_junction_id'] = junction_map.current_id
@@ -531,8 +540,6 @@ class SimSenseEngine(object):
                         self.nav.update_params({'junction_bias': 0.0})
                     if sc == A2_LEFT_DEADEND:
                         self.nav.update_params({'use_deadend_lookahead': 0.0})
-                    else:
-                        self.nav.update_params({'use_deadend_lookahead': 1.0})
                     self._reset_sim_locked(keep_track=False)
                     self.running = (self.mode == 'auto')
                 return {'ok': True, 'track': self.env.track.to_dict(), 'track_rev': self._track_rev,

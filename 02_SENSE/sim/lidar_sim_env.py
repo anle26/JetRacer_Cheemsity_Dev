@@ -145,6 +145,7 @@ DEFAULT_SENSOR_SPEC = {
 SCENARIO_NAMES = [
     'photo_single_loop',
     'reallife_formex_track',
+    'photo_t_deadend_branch2',
     'photo_layout',
     'clean_outer',
     'cap1_static',
@@ -653,6 +654,42 @@ def build_scenario(name='photo_single_loop', seed=42, dims=None):
             islands=islands, barriers=barriers, extra_segments=corner_chamfers,
             circles=frame_poles, waypoints=wps,
             description='Sa ban Formex thuc te (data_lidar_reallife): 4 goc ngoai vat 45 deg + vach chan that.'
+        )
+
+    if name == 'photo_t_deadend_branch2':
+        # Tai tao 1:1 tinh huong anh chup thuc te (Nhanh 1 phia truoc bi chan ~1.25m sau cua vao Duong so 2 ben trai):
+        # Xe di thang ngang qua Duong so 2 -> luu Checkpoint A1 + BAN DO LIDAR DA VE CUA DUONG SO 2 ->
+        # vao Nhanh 1 thay bi chan kin -> lui theo vet ve A1 -> nap lai ban do da luu -> khoa Nhanh 1 & re vao Duong so 2!
+        ch = 0.42
+        corner_chamfers = [
+            (0.0, ch, ch, 0.0),
+            (W - ch, 0.0, W, ch),
+            (W, H - ch, W - ch, H),
+            (ch, H, 0.0, H - ch),
+        ]
+        barriers = [
+            w1_left_mid,
+            (m['x_c0_1'], m['y_t0'] + 0.12, m['x_c1_0'], m['y_t0'] + 0.12),
+            (m['x_c1_0'] + 1.25, 0.0, m['x_c1_0'] + 1.25, m['y_b0']),  # Vach chan Nhanh 1 (~1.25m sau cua Duong 2)
+            w4_bot_c2,
+            w5_top_c2,
+            w6_left_entry,
+            (m['x_c2_1'], m['y_b1'], W, m['y_b1']),
+        ]
+        start = (m['x_mid_left'] + 0.45, m['y_mid_bot'], 0.0)
+        wps = [
+            (m['x_mid_cross1'], m['y_mid_bot']),
+            (m['x_mid_cross1'], m['y_mid_center']),
+            (m['x_mid_cross2'], m['y_mid_center']),
+            (m['x_mid_right'], m['y_mid_top']),
+            (m['x_mid_left'], m['y_mid_top']),
+            (m['x_mid_left'], m['y_mid_bot']),
+        ]
+        return TrackMap(
+            name='photo_t_deadend_branch2', width_m=W, height_m=H, start_pose=start,
+            islands=islands, barriers=barriers, extra_segments=corner_chamfers,
+            circles=frame_poles, waypoints=wps,
+            description='Anh thuc te: Nhanh 1 bi chan ~1.25m -> luu map LiDAR tai Duong so 2 (A1) & quay lai re vao Duong 2.'
         )
 
     if name == 'photo_layout':

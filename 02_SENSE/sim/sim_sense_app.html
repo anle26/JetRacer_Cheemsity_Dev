@@ -100,7 +100,8 @@
         </div>
         <div class="legend">
           <span><i class="dot" style="background:#22c55e"></i>Tia LiDAR that</span>
-          <span><i class="dot" style="background:#38bdf8"></i>Tường cố định trên Map (Persistent)</span>
+          <span><i class="dot" style="background:#38bdf8"></i>Tường cố định đang quét</span>
+          <span><i class="dot" style="background:#2dd4bf"></i>Bản đồ đã lưu tại ngã ba (A1/A2)</span>
           <span><i class="dot" style="background:#f59e0b"></i>Tuong tai tao</span>
           <span><i class="dot" style="background:#06b6d4"></i>Huong FTG</span>
           <span><i class="dot" style="background:#38bdf8"></i>Quy dao that</span>
@@ -174,8 +175,8 @@
       <label class="chk"><input type="checkbox" id="chk-temporal" checked onchange="syncFlags()"> Cố định điểm tường đã quét lên Map (Log-Odds 20s / 2.0m)</label>
       <label class="chk"><input type="checkbox" id="chk-centering" checked onchange="syncFlags()"> Bám tâm 2 tường song song (Corridor Centering)</label>
       <label class="chk"><input type="checkbox" id="chk-dwa" checked onchange="syncFlags()"> Phê bình cung Ackermann DWA (chống quẹt góc/vật cản)</label>
-      <label class="chk"><input type="checkbox" id="chk-anchor" checked onchange="syncFlags()"> Checkpoint, bộ nhớ ngã ba và tường ảo</label>
-      <label class="chk"><input type="checkbox" id="chk-lookahead" checked onchange="syncFlags()"> Ưu tiên cua sớm khi thấy ngõ cụt kín (chặn trước + 2 bên)</label>
+      <label class="chk"><input type="checkbox" id="chk-anchor" checked onchange="syncFlags()"> Checkpoint, bộ nhớ ngã ba và tường ảo (chỉ cắm khi vào gần xác nhận cụt)</label>
+      <label class="chk"><input type="checkbox" id="chk-lookahead" onchange="syncFlags()"> Đoán trước ngõ cụt từ xa (tắt mặc định — tránh ảo tưởng ngõ cụt)</label>
       <label class="chk"><input type="checkbox" id="chk-adapt-spd" checked onchange="syncFlags()"> Chạy nhanh khi chắc chắn · Giảm tốc quét khi sắp cua</label>
       <label class="chk"><input type="checkbox" id="chk-dr" onchange="syncFlags()"> Bat Domain Randomization (truot banh + nhieu)</label>
       <label class="chk"><input type="checkbox" id="chk-odom" onchange="syncFlags()"> Dung True /odom (bo tick = Odom=NO Scan-Match)</label>
@@ -497,7 +498,7 @@ function syncFlags() {
 }
 const PARAM_PRESETS = {
   express: {
-    label: '⚡ Express 4kHz (Khuyên dùng thi đấu): 220–290 pts Formex, ga thẳng 0.32 · cua 0.18 · quét 0.14 · bóng 0.145m · bám tâm + DWA + Map cố định.',
+    label: '⚡ Express 4kHz (Khuyên dùng thi đấu): 220–290 pts Formex, ga thẳng 0.32 · cua 0.18 · quét 0.14 · bóng 0.145m · tắt đoán ngõ cụt từ xa.',
     sensor_profile: 'reallife_express',
     params: {
       v_cruise: 0.32, v_turn: 0.18, v_scan: 0.14, v_reverse: 0.22,
@@ -505,11 +506,11 @@ const PARAM_PRESETS = {
       reverse_trigger_m: 0.22, reverse_duration_s: 0.68, fov_deg: 90,
       deadend_lookahead_m: 2.55, junction_bias: 0.0,
       use_temporal_map: 1.0, use_corridor_centering: 1.0, use_dwa_critic: 1.0,
-      use_anchor_memory: 1.0, use_deadend_lookahead: 1.0, use_adaptive_speed: 1.0,
+      use_anchor_memory: 1.0, use_deadend_lookahead: 0.0, use_adaptive_speed: 1.0,
     },
   },
   standard: {
-    label: '🛡️ Standard 2kHz (Bảo thủ trên Formex 150–195 pts): giảm nhẹ ga thẳng 0.28 · bóng 0.150m · giữ tường 0.22m để bù răng cưa 1.4°.',
+    label: '🛡️ Standard 2kHz (Bảo thủ trên Formex 150–195 pts): giảm nhẹ ga thẳng 0.28 · bóng 0.150m · giữ tường 0.22m · tắt đoán ngõ cụt từ xa.',
     sensor_profile: 'reallife_formex',
     params: {
       v_cruise: 0.28, v_turn: 0.17, v_scan: 0.13, v_reverse: 0.22,
@@ -517,11 +518,11 @@ const PARAM_PRESETS = {
       reverse_trigger_m: 0.23, reverse_duration_s: 0.70, fov_deg: 90,
       deadend_lookahead_m: 2.55, junction_bias: 0.0,
       use_temporal_map: 1.0, use_corridor_centering: 1.0, use_dwa_critic: 1.0,
-      use_anchor_memory: 1.0, use_deadend_lookahead: 1.0, use_adaptive_speed: 1.0,
+      use_anchor_memory: 1.0, use_deadend_lookahead: 0.0, use_adaptive_speed: 1.0,
     },
   },
   extreme: {
-    label: '🐢 Cực an toàn (LiDAR yếu nặng 87–160 pts, rụng sector 14%): ga 0.24 / 0.16 / 0.12 · lái nhạy 1.25 · bóng 0.155m · ngưỡng lùi 0.24m.',
+    label: '🐢 Cực an toàn (LiDAR yếu nặng 87–160 pts, rụng sector 14%): ga 0.24 / 0.16 / 0.12 · lái nhạy 1.25 · bóng 0.155m · tắt đoán ngõ cụt từ xa.',
     sensor_profile: 'reallife_extreme',
     params: {
       v_cruise: 0.24, v_turn: 0.16, v_scan: 0.12, v_reverse: 0.20,
@@ -529,7 +530,7 @@ const PARAM_PRESETS = {
       reverse_trigger_m: 0.24, reverse_duration_s: 0.72, fov_deg: 95,
       deadend_lookahead_m: 2.50, junction_bias: 0.0,
       use_temporal_map: 1.0, use_corridor_centering: 1.0, use_dwa_critic: 1.0,
-      use_anchor_memory: 1.0, use_deadend_lookahead: 1.0, use_adaptive_speed: 1.0,
+      use_anchor_memory: 1.0, use_deadend_lookahead: 0.0, use_adaptive_speed: 1.0,
     },
   },
 };
@@ -539,10 +540,12 @@ async function applyPreset(key) {
   if (!pre) return;
   const spEl = document.getElementById('sel-sensor-profile');
   if (spEl) spEl.value = pre.sensor_profile;
-  ['chk-temporal','chk-centering','chk-dwa','chk-anchor','chk-lookahead','chk-adapt-spd'].forEach(id => {
+  ['chk-temporal','chk-centering','chk-dwa','chk-anchor','chk-adapt-spd'].forEach(id => {
     const c = document.getElementById(id);
     if (c) c.checked = true;
   });
+  const chkLa = document.getElementById('chk-lookahead');
+  if (chkLa) chkLa.checked = false;
   syncSliders(pre.params);
   await postAct({action:'set_params', params: pre.params});
   await postAct({
@@ -552,7 +555,7 @@ async function applyPreset(key) {
     use_corridor_centering: true,
     use_dwa_critic: true,
     use_anchor_memory: true,
-    use_deadend_lookahead: true,
+    use_deadend_lookahead: false,
     use_adaptive_speed: true,
   });
   await postAct({action:'reset'});
@@ -926,6 +929,14 @@ function drawTrackAndCar(st) {
     }
   }
 
+  // Ban do tuong LiDAR DA LUU TAI CAC NGA BA / CHECKPOINT (vd duong so 2 - mau ngoc lam #2dd4bf)
+  if (st.saved_map_pts && st.saved_map_pts.length) {
+    ctx.fillStyle = 'rgba(45,212,191,0.78)';
+    for (const [px, py] of st.saved_map_pts) {
+      ctx.fillRect(mx(px) - 2.3, my(py) - 2.3, 4.6, 4.6);
+    }
+  }
+
   // Cac diem tuong DA CO DINH tren ban do cuc bo (PersistentOccupancyMap - xanh duong sang)
   if (st.pinned_map_pts && st.pinned_map_pts.length) {
     for (const [px, py, lo] of st.pinned_map_pts) {
@@ -1131,7 +1142,8 @@ function drawTrackAndCar(st) {
     ctx.beginPath(); ctx.arc(x, y, active ? 6 : 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#fecaca';
     ctx.font = 'bold 12px sans-serif';
-    ctx.fillText('A' + a.id, x + 8, y - 8);
+    const mpLbl = (a.map_pts && a.map_pts > 0) ? `A${a.id} (map ${a.map_pts})` : ('A' + a.id);
+    ctx.fillText(mpLbl, x + 8, y - 8);
   }
 
   // Live preview cho cong cu chinh sua phan chan xe
@@ -1401,7 +1413,12 @@ async function boot() {
   INIT.scenarios.forEach(sc => {
     const opt = document.createElement('option');
     opt.value = sc;
-    opt.textContent = sc === 'a2_left_deadend' ? 'A2 · Rẽ trái vào ngõ cụt' : (sc === 'reallife_formex_track' ? 'Sa bàn Formex thực tế (data_lidar_reallife)' : sc);
+    const scLabels = {
+      a2_left_deadend: 'A2 · Rẽ trái vào ngõ cụt',
+      reallife_formex_track: 'Sa bàn Formex thực tế (data_lidar_reallife)',
+      photo_t_deadend_branch2: 'Ảnh thực tế: Nhánh 1 cụt → lưu map & quay về Đường 2',
+    };
+    opt.textContent = scLabels[sc] || sc;
     if (sc === INIT.scenario) opt.selected = true;
     selSc.appendChild(opt);
   });
@@ -1414,6 +1431,7 @@ async function boot() {
     selSess.appendChild(opt);
   });
   buildSliders(INIT.params || {});
+  syncSliders(INIT.params || {});
   bindKeys();
   bindMapEditor();
   setEditorTool('select');

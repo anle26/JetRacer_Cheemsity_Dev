@@ -49,7 +49,7 @@
     "use_scan_recon": 1.0,
     "use_scan_odom": 1.0,
     "use_anchor_memory": 1.0,
-    "use_deadend_lookahead": 1.0,
+    "use_deadend_lookahead": 0.0,
     "deadend_lookahead_m": 2.55,
     "deadend_confirm_frames": 2.0,
     "use_adaptive_speed": 1.0,
