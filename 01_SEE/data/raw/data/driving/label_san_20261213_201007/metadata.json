@@ -1,0 +1,206 @@
+{
+  "camera": {
+    "allow_usb_fallback": true,
+    "capture_height": 720,
+    "capture_width": 1280,
+    "csi_open_attempts": 2,
+    "csi_retry_delay_s": 0.5,
+    "flip_method": 0,
+    "fps": 30,
+    "height": 240,
+    "lock_exposure": true,
+    "runtime_read_retries": 5,
+    "runtime_retry_delay_s": 0.02,
+    "sensor_id": 0,
+    "shading": {
+      "apply_at": "pipeline",
+      "enabled": true,
+      "file": "configs/shading.yaml",
+      "max_gain": 3.0
+    },
+    "startup_attempts": 15,
+    "startup_delay_s": 0.1,
+    "usb_index": 0,
+    "width": 320
+  },
+  "completed": true,
+  "control": {
+    "corner_enter_delay_s": 0.14,
+    "corner_steer_gain": 1.6,
+    "corner_steer_max": 1.0,
+    "curve_brake": 0.0,
+    "curve_enter": 0.18,
+    "curve_exit": 0.117,
+    "curve_feedforward": 1.4,
+    "curvy_exit_straight_s": 1.8,
+    "curvy_lookahead_scale": 0.85,
+    "curvy_speed_scale": 0.9,
+    "curvy_steer_boost": 1.15,
+    "curvy_turn_count": 2,
+    "curvy_window_s": 6.0,
+    "curvy_zone_enabled": true,
+    "driver": {
+      "command_timeout_s": 0.8,
+      "i2c_address": 64,
+      "implementation": "waveshare_single_pca",
+      "pulse_width_range": [
+        750,
+        2250
+      ],
+      "pwm_frequency": null,
+      "steering_channel": 0,
+      "steering_gain": -1.0,
+      "steering_offset": 0.0,
+      "steering_output_max": 1.0,
+      "steering_output_min": -1.0,
+      "throttle_channel": 1,
+      "throttle_gain": 1.0
+    },
+    "mode": "pure_pursuit",
+    "pid": {
+      "kd": 0.1,
+      "ki": 0.0,
+      "kp": 0.6,
+      "out_limit": 1.0
+    },
+    "pre_corner_decel": 0.5,
+    "pure_pursuit": {
+      "car_length_px": 76.0,
+      "edge_margin_px": 56.0,
+      "edge_push_gain": 0.65,
+      "gain": 1.15,
+      "half_lane_px": 82.0,
+      "lookahead_px": 78.0,
+      "max_hole_area": 180,
+      "servo_ref_at_limit": 0.56,
+      "steer_smooth": 0.72,
+      "wheel_deg_at_limit": 34.0
+    },
+    "reverse_throttle": -0.15,
+    "road_turn_release_s": 0.0,
+    "road_turn_steer_gain": 1.4,
+    "slowdown": 0.2,
+    "steer_lookahead_weight": 0.5,
+    "steer_max": 1.0,
+    "throttle_fall_rate": 3.0,
+    "throttle_rise_rate": 1.4,
+    "v_corner": 0.12,
+    "v_max": 0.375,
+    "v_min": 0.1,
+    "v_straight": 0.3
+  },
+  "created_unix": 1797221407.7535176,
+  "csv_fields": [
+    "sample_id",
+    "image_file",
+    "camera_frame_id",
+    "timestamp_unix",
+    "timestamp_monotonic",
+    "steering_raw",
+    "throttle_raw",
+    "steering_cmd",
+    "throttle_cmd",
+    "deadman_pressed",
+    "controller_connected",
+    "cv_steer",
+    "cv_throttle",
+    "cte",
+    "cte_lookahead",
+    "curvature",
+    "drive_mode",
+    "n_bands",
+    "lane_found",
+    "ui_mode"
+  ],
+  "driver_kind": "nvidia",
+  "frame_channels": 3,
+  "frame_height": 240,
+  "frame_width": 320,
+  "lane": {
+    "band_min_pixels": 25,
+    "cnn": {
+      "backend": "trt",
+      "band_min_pixels": 10,
+      "check_reg": true,
+      "engine": "models/lane_road_only_fast.engine",
+      "min_bands": 2,
+      "reg_disagree": 0.35,
+      "road_only": true,
+      "roi_top": 0.34,
+      "warp_dst_margin": 0.32,
+      "warp_src": [
+        [
+          0.0,
+          0.92
+        ],
+        [
+          1.0,
+          0.92
+        ],
+        [
+          0.66,
+          0.42
+        ],
+        [
+          0.33,
+          0.42
+        ]
+      ]
+    },
+    "line_color": "red",
+    "lookahead": 0.6,
+    "max_jump_frac": 0.35,
+    "max_run_frac": 0.45,
+    "min_bands": 2,
+    "min_pixels": 60,
+    "mode": "cnn",
+    "morph_close": 3,
+    "n_bands": 10,
+    "roi_bottom": 1.0,
+    "roi_top": 0.55,
+    "smooth_alpha": 0.6,
+    "threshold_block": 31,
+    "threshold_c": -12,
+    "warp_dst_margin": 0.25,
+    "warp_src": [
+      [
+        0.1,
+        1.0
+      ],
+      [
+        0.9,
+        1.0
+      ],
+      [
+        0.62,
+        0.58
+      ],
+      [
+        0.38,
+        0.58
+      ]
+    ]
+  },
+  "note": "Anh la frame THO truoc khi sua mau/resize. steering_cmd/throttle_cmd = lenh NGUOI lai (nhan de train). cv_* = lenh CV truyen thong tren cung frame (de so sanh).",
+  "proc_size": [
+    320,
+    240
+  ],
+  "samples": 220,
+  "samples_dropped": 0,
+  "session_name": "label_san_20261213_201007",
+  "shading_apply_at": "pipeline",
+  "shading_coeff_b": [
+    0.12037850519651394,
+    0.35560726598600906,
+    -0.32269494693156087
+  ],
+  "shading_coeff_r": [
+    0.5716804616436082,
+    1.0655495232498764,
+    -1.1510539097804782
+  ],
+  "shading_enabled": true,
+  "source_kind": "csi",
+  "ui_mode": "DUNG"
+}

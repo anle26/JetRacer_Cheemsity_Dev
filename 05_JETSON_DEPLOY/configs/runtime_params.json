@@ -1,0 +1,31 @@
+{
+  "note": "Chi dieu chinh cac tham so trong file nay trong 5 phut chuan bi sau boc tham kich ban (Muc 8.6d & 8.11c). Khong sua ma nguon hay model sau khi niem phong.",
+  "session_mode": "session_a_see_sense",
+  "speed": {
+    "v_straight": 0.28,
+    "v_corner": 0.14,
+    "v_speed_limit": 0.16,
+    "v_dark_zone": 0.15
+  },
+  "see_detector": {
+    "model_engine": "yolov5nu_see_416_fp16.engine",
+    "yolo_stride": 3,
+    "conf_thresh": 0.42,
+    "stop_hold_s": 3.0
+  },
+  "sense_lidar": {
+    "stop_dist_m": 0.32,
+    "avoid_dist_m": 0.75
+  },
+  "decide_parking": {
+    "parking_hold_s": 3.5,
+    "conflict_pause_s": 1.0
+  },
+  "logging": {
+    "enabled": true,
+    "log_dir": "../logs",
+    "record_camera_meta": true,
+    "record_lidar_scan": true,
+    "record_fsm_decisions": true
+  }
+}

@@ -1,0 +1,75 @@
+{
+  "n_sessions": 6,
+  "total_frames": 5647,
+  "moving_frames": 4714,
+  "reverse_frames": 533,
+  "sensor": {
+    "hz": 7.81,
+    "range_noise_std_m": 0.0056,
+    "mean_dropout_180": 0.379
+  },
+  "track": {
+    "inner_lane_m": 0.512,
+    "outer_lane_m": 0.725
+  },
+  "vehicle": {
+    "v_gain_fwd": 0.866,
+    "v_gain_rev": 0.844
+  },
+  "sessions": [
+    {
+      "session": "jetracer_04_clean_20261222_025106",
+      "n_samples": 1241,
+      "duration_s": 159.8,
+      "hz": 7.77,
+      "valid_pct": 61.2,
+      "moving_pct": 85.7,
+      "reverse_pct": 1.3
+    },
+    {
+      "session": "jetracer_04_dead_end_20261222_030216",
+      "n_samples": 986,
+      "duration_s": 126.2,
+      "hz": 7.81,
+      "valid_pct": 61.5,
+      "moving_pct": 80.8,
+      "reverse_pct": 18.5
+    },
+    {
+      "session": "jetracer_04_dead_end_20261222_030520",
+      "n_samples": 952,
+      "duration_s": 121.7,
+      "hz": 7.81,
+      "valid_pct": 63.4,
+      "moving_pct": 80.4,
+      "reverse_pct": 17.0
+    },
+    {
+      "session": "jetracer_04_dead_end_20261222_030812",
+      "n_samples": 816,
+      "duration_s": 104.3,
+      "hz": 7.82,
+      "valid_pct": 63.1,
+      "moving_pct": 83.6,
+      "reverse_pct": 16.3
+    },
+    {
+      "session": "jetracer_04_obstacles_c1_20261222_025856",
+      "n_samples": 278,
+      "duration_s": 35.5,
+      "hz": 7.81,
+      "valid_pct": 63.3,
+      "moving_pct": 65.8,
+      "reverse_pct": 3.2
+    },
+    {
+      "session": "jetracer_04_recovery_20261222_025454",
+      "n_samples": 1374,
+      "duration_s": 176.3,
+      "hz": 7.8,
+      "valid_pct": 60.2,
+      "moving_pct": 89.1,
+      "reverse_pct": 2.3
+    }
+  ]
+}

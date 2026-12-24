@@ -1,0 +1,545 @@
+# -*- coding: utf-8 -*-
+"""Kiem thu tu dong toan bo repo Smart City (SEE - SENSE - DECIDE).
+
+    python tests/test_smart_city.py
+
+Python 3.6 compatible.
+"""
+
+from __future__ import print_function
+
+import os
+import shutil
+import sys
+import tempfile
+
+import numpy as np
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, 'src'))
+
+from smart_city.controller import SmartCityController  # noqa: E402
+from smart_city.decide import AckermannParkingSpec  # noqa: E402
+from smart_city.lane_model import LaneRoadModel, SmartCityRoadGuard  # noqa: E402
+from smart_city.preprocess import SeeImagePreprocessor  # noqa: E402
+from smart_city.runner import SmartCityEngine  # noqa: E402
+from smart_city.see_model import DirectionalArrowVerifier, SeeYoloModel  # noqa: E402
+from smart_city.sense import LidarState  # noqa: E402
+
+
+def _make_road_logits(left_open=False, right_open=False, fwd_open=True):
+    logits = np.full((64, 128), -4.0, dtype=np.float32)
+    y0 = 0 if fwd_open else 34
+    logits[y0:, 40:88] = 4.0
+    if left_open:
+        logits[18:52, 0:55] = 4.0
+    if right_open:
+        logits[18:52, 73:128] = 4.0
+    return logits
+
+
+def test_preprocess_and_parking_spec():
+    pre = SeeImagePreprocessor(os.path.join(ROOT, 'configs', 'preprocess_see.json'))
+    assert pre.enabled and pre.shading_enabled and pre.undistort_enabled
+    out = pre.process(np.full((240, 320, 3), 120, dtype=np.uint8))
+    assert out.shape == (240, 320, 3)
+    # Kiem tra shading thuc su giam kenh DO o ria goc (chong am hong IMX219)
+    assert pre._inv_r is not None and float(pre._inv_r[0, 319]) < 0.85
+    assert pre._inv_b is not None and float(pre._inv_b[0, 319]) < 0.98
+    spec = AckermannParkingSpec()
+    assert spec.min_turn_radius_m > 0.15 and spec.min_hold_stop_s >= 3.0
+    print('[OK] test_preprocess_and_parking_spec')
+
+
+def test_real_models():
+    dummy = np.zeros((240, 320, 3), dtype=np.uint8)
+    lm = LaneRoadModel(
+        engine_path=os.path.join(ROOT, 'models', 'lane_road_only_fast.engine'),
+        onnx_path=os.path.join(ROOT, 'models', 'lane_road_only_fast.onnx'),
+    )
+    try:
+        assert not lm.road_guard.enabled, 'road_guard must be OFF by default for official black-road mat'
+        logits = lm.infer(dummy)
+        assert logits.shape == (64, 128)
+        print('[OK] Model 1 Lane (%s | %.1fms)' % (lm.backend, lm.last_infer_ms))
+    finally:
+        lm.close()
+
+    for fn in ('yolov5nu_see_416.onnx', 'yolov8n_see_416.onnx'):
+        op = os.path.join(ROOT, 'models', fn)
+        sm = SeeYoloModel(engine_path=op.replace('.onnx', '.engine'), onnx_path=op)
+        try:
+            dets = sm.detect(dummy)
+            assert isinstance(dets, list)
+            print('[OK] Model 2 SEE  (%s | %s | %.1fms)' % (fn, sm.backend, sm.last_infer_ms))
+        finally:
+            sm.close()
+
+
+def test_fsm_see_sense_decide():
+    ctrl = SmartCityController()
+    road_str = _make_road_logits(False, False, True)
+    road_tl = _make_road_logits(True, False, False)
+
+    # 1. SEE Red -> Green light
+    o = ctrl.step(road_str, [{'class_id': 7, 'class_name': 'tl_red', 'conf': 0.8, 'h': 20.0}], 0.033, 0.1)
+    assert o['mode'] == 'WAIT_RED' and o['throttle'] == 0.0
+    o = ctrl.step(road_str, [{'class_id': 9, 'class_name': 'tl_green', 'conf': 0.85, 'h': 20.0}], 0.033, 0.2)
+    assert o['mode'] != 'WAIT_RED'
+
+    # 2. SEE NO_ENTRY (du gan >= 26px) -> BEV checks left open -> TURN_LEFT
+    ctrl.reset()
+    ne = [{'class_id': 5, 'class_name': 'sign_no_entry', 'conf': 0.9, 'h': 28.0, 'cx': 220.0}]
+    ctrl.step(road_tl, ne, 0.033, 1.0, ran_yolo=True)
+    o = ctrl.step(road_tl, ne, 0.033, 1.1, ran_yolo=True)
+    assert o['mode'] == 'TURN_LEFT' and o['steer'] < -0.2
+
+    # 3. SENSE LiDAR emergency stop + dark corridor centering
+    ctrl.reset()
+    st_blk = LidarState(active=True, min_front_m=0.25, min_left_m=1.0, min_right_m=1.0)
+    o = ctrl.step(road_str, [], 0.033, 1.5, lidar_state=st_blk)
+    assert o['throttle'] == 0.0 and o['sense_event'] == 'LIDAR_STOP'
+
+    st_dark = LidarState(active=True, min_front_m=2.0, min_left_m=0.25, min_right_m=0.55)
+    o = ctrl.step(road_str, [], 0.033, 1.6, lidar_state=st_dark, dark_zone=True)
+    assert o['sense_event'] == 'LIDAR_DARK_CORRIDOR' and o['steer'] > 0.0
+
+    # 4. Pass-sign straight delay: NEVER turns early even when sign is huge (h=65px) or flickers 1 frame!
+    #    Only enters DELAY_TURN_RIGHT after sign is truly gone (>= 0.22s), runs FULL right_turn_delay_s,
+    #    and runs FULL turn_duration_s (>90 deg, never cut short by aligned_ahead!).
+    ctrl.reset()
+    ctrl.update_params({'right_turn_delay_s': 0.50, 'right_swing_out_s': 0.0, 'alley_align_frac': 1.0, 'sign_exec_h': 26.0, 'turn_duration_s': 0.60})
+    tr_big = [{'class_id': 3, 'class_name': 'sign_turn_right', 'conf': 0.9, 'h': 65.0, 'cx': 275.0}]
+    ctrl.step(road_str, tr_big, 0.1, 2.0, ran_yolo=True)
+    o = ctrl.step(road_str, tr_big, 0.1, 2.1, ran_yolo=True)
+    assert o['mode'] == 'ARM_TURN_RIGHT', 'Huge visible sign (h=65px) must NOT turn early: %s' % o['mode']
+    # 1-frame flicker (0.10s < 0.22s) then sign still visible -> MUST stay ARM_TURN_RIGHT!
+    o = ctrl.step(road_str, [], 0.1, 2.2, ran_yolo=True)
+    assert o['mode'] == 'ARM_TURN_RIGHT', 'Brief 0.1s flicker must NOT trigger delay early: %s' % o['mode']
+    o = ctrl.step(road_str, tr_big, 0.1, 2.3, ran_yolo=True)
+    assert o['mode'] == 'ARM_TURN_RIGHT'
+    # Sign truly exits frame (>= 0.22s missing) -> enters DELAY_TURN_RIGHT (delay_elapsed_s starts at 0.12s)
+    ctrl.step(road_str, [], 0.12, 2.42, ran_yolo=True)
+    o = ctrl.step(road_str, [], 0.12, 2.54, ran_yolo=True)
+    assert o['mode'] == 'DELAY_TURN_RIGHT' and abs(o['steer']) < 0.4
+    # If sign reappears while in DELAY_TURN_RIGHT -> holds timer at 0.0 (car hasn't passed sign yet!)
+    o = ctrl.step(road_str, tr_big, 0.1, 2.64, ran_yolo=True)
+    assert o['mode'] == 'DELAY_TURN_RIGHT' and ctrl.delay_elapsed_s == 0.0
+    # Now sign gone -> must stay in DELAY_TURN_RIGHT for FULL 0.50s (4 x 0.1s = 0.4s < 0.5s)
+    for k in range(4):
+        o = ctrl.step(road_str, [], 0.1, 2.74 + k * 0.1, ran_yolo=True)
+        assert o['mode'] == 'DELAY_TURN_RIGHT', 'Delay aborted early at step %d: %s' % (k, o['mode'])
+    # Next 0.12s -> 0.52s >= 0.50s -> executes TURN_RIGHT for FULL turn_duration_s (0.60s)!
+    o = ctrl.step(road_str, [], 0.12, 3.16, ran_yolo=True)
+    assert o['mode'] == 'TURN_RIGHT' and o['steer'] > 0.5
+    for k in range(4):
+        o = ctrl.step(road_str, [], 0.1, 3.26 + k * 0.1, ran_yolo=True)
+        assert o['mode'] == 'TURN_RIGHT', 'Turn must NOT cut short before full duration: %s' % o['mode']
+
+    # 5. DECIDE conflict: sign_turn_left (truly passed) vs LiDAR left blocked -> CONFLICT_PAUSE
+    ctrl.reset()
+    ctrl.update_params({'left_turn_delay_s': 0.0})
+    tl = [{'class_id': 2, 'class_name': 'sign_turn_left', 'conf': 0.9, 'h': 42.0, 'cx': 270.0}]
+    blk_l = LidarState(active=True, min_front_m=2.0, min_left_m=0.30, min_right_m=2.0)
+    ctrl.step(road_tl, tl, 0.05, 4.0, ran_yolo=True, lidar_state=blk_l)
+    ctrl.step(road_tl, tl, 0.05, 4.05, ran_yolo=True, lidar_state=blk_l)
+    ctrl.step(road_tl, [], 0.12, 4.17, ran_yolo=True, lidar_state=blk_l)
+    o = ctrl.step(road_tl, [], 0.12, 4.29, ran_yolo=True, lidar_state=blk_l)
+    assert o['mode'] == 'CONFLICT_PAUSE' and o['throttle'] == 0.0
+
+    # 6. SEE STOP sign -> STOP_HOLD
+    ctrl.reset()
+    sd = [{'class_id': 0, 'class_name': 'sign_stop', 'conf': 0.9, 'h': 36.0}]
+    ctrl.step(road_str, sd, 0.033, 5.0, ran_yolo=True)
+    o = ctrl.step(road_str, sd, 0.033, 5.1, ran_yolo=True)
+    assert o['mode'] == 'STOP_HOLD' and o['throttle'] == 0.0
+
+    # 7. Loc bien BEN PHAI + uu tien bien gan (tranh NO_ENTRY nho o xa) + tra thang sau cua >90 deg
+    ctrl.reset()
+    ctrl.update_params({'sign_min_x_frac': 0.50, 'left_turn_delay_s': 0.30, 'turn_duration_s': 0.60, 'alley_align_frac': 1.0, 'post_turn_reverse_s': 0.0})
+    # Bien o ben TRAI (cx=80 < 160) PHAI bi bo qua!
+    left_side = [{'class_id': 2, 'class_name': 'sign_turn_left', 'conf': 0.95, 'h': 45.0, 'cx': 80.0}]
+    ctrl.step(road_str, left_side, 0.1, 6.0, ran_yolo=True)
+    o = ctrl.step(road_str, left_side, 0.1, 6.1, ran_yolo=True)
+    assert o['mode'] == 'LANE_FOLLOW' and o['latched_sign'] is None, 'Left-side sign must be ignored!'
+
+    # Bien sign_turn_left GAN ben PHAI (cx=275, h=48) + NO_ENTRY NHO o xa (cx=205, h=20)
+    # -> PHAI chon sign_turn_left, di qua han (>=0.22s) -> DELAY_TURN_LEFT -> TURN_LEFT du 0.6s -> tra thang!
+    mixed = [
+        {'class_id': 5, 'class_name': 'sign_no_entry', 'conf': 0.65, 'h': 20.0, 'cx': 205.0},
+        {'class_id': 2, 'class_name': 'sign_turn_left', 'conf': 0.88, 'h': 48.0, 'cx': 275.0},
+    ]
+    ctrl.step(road_str, mixed, 0.1, 6.2, ran_yolo=True)
+    o = ctrl.step(road_str, mixed, 0.1, 6.3, ran_yolo=True)
+    assert o['mode'] == 'ARM_TURN_LEFT' and o['latched_sign'] == 'sign_turn_left'
+    # Di qua han bien (>= 0.22s mat khoi khung hinh) -> DELAY_TURN_LEFT
+    ctrl.step(road_str, [], 0.12, 6.42, ran_yolo=True)
+    o = ctrl.step(road_str, [], 0.12, 6.54, ran_yolo=True)
+    assert o['mode'] == 'DELAY_TURN_LEFT'
+    # Het delay 0.30s -> TURN_LEFT
+    for k in range(3):
+        o = ctrl.step(road_str, [], 0.11, 6.65 + k * 0.11, ran_yolo=True)
+    assert o['mode'] == 'TURN_LEFT' and o['steer'] < -0.5
+    # Het DU thoi gian cua 0.60s -> thoat cua, bat post_turn_align_rem_s > 0
+    for k in range(7):
+        o = ctrl.step(road_str, [], 0.1, 7.0 + k * 0.1, ran_yolo=True)
+    assert o['mode'] == 'LANE_FOLLOW' and ctrl.post_turn_align_rem_s > 0.0
+
+    # 8. BEV Auto-Corner: Goc chu L (phia truoc cut, CHI ben PHAI mo, KHONG co bien bao) -> tu dong TURN_RIGHT!
+    ctrl.reset()
+    road_l_right = np.full((64, 128), -4.0, dtype=np.float32)
+    road_l_right[20:, 40:88] = 4.0
+    road_l_right[20:46, 70:128] = 4.0
+    for k in range(3):
+        o = ctrl.step(road_l_right, [], 0.1, 8.0 + k * 0.1, ran_yolo=True)
+    assert o['mode'] == 'TURN_RIGHT' and o['steer'] > 0.5 and ctrl.last_turn_source == 'bev_auto_corner'
+
+    # 9. BEV Auto-Corner: Nga 3 chu T bi khuat bien (ca 2 ben mo, ben TRAI rong hon) -> uu tien nhanh RONG hon (TURN_LEFT)!
+    ctrl.reset()
+    road_t_wide_l = np.full((64, 128), -4.0, dtype=np.float32)
+    road_t_wide_l[22:, 40:88] = 4.0
+    road_t_wide_l[18:48, 0:60] = 4.0   # Nhanh trai rong hon
+    road_t_wide_l[24:40, 74:128] = 4.0 # Nhanh phai hep hon
+    for k in range(4):
+        o = ctrl.step(road_t_wide_l, [], 0.1, 9.0 + k * 0.1, ran_yolo=True)
+    assert o['mode'] == 'TURN_LEFT' and o['steer'] < -0.5 and ctrl.last_turn_source == 'bev_auto_corner'
+
+    # 10. Nga 4 co duong di thang mo (fwd_open=True, KHONG co bien bao) -> PHAI di thang, KHONG tu cua nham!
+    ctrl.reset()
+    road_4way = _make_road_logits(True, True, True)
+    for k in range(5):
+        o = ctrl.step(road_4way, [], 0.1, 10.0 + k * 0.1, ran_yolo=True)
+    assert o['mode'] == 'LANE_FOLLOW', '4-way with open forward must NOT auto-turn: %s' % o['mode']
+
+    # 11. Mo cua re phai (SWING_OUT_RIGHT) + khoa an toan mep trai BEV!
+    # 11a. Duong ben trai rong -> mo cua sang trai (steer < -0.25) trong right_swing_out_s roi chuyen TURN_RIGHT!
+    ctrl.reset()
+    ctrl.update_params({'right_turn_delay_s': 0.20, 'right_swing_out_s': 0.30, 'sign_exec_h': 26.0})
+    road_wide_l = np.full((64, 128), -4.0, dtype=np.float32)
+    road_wide_l[:, 14:108] = 4.0
+    tr_s = [{'class_id': 3, 'class_name': 'sign_turn_right', 'conf': 0.9, 'h': 38.0, 'cx': 275.0}]
+    ctrl.step(road_wide_l, tr_s, 0.1, 11.0, ran_yolo=True)
+    ctrl.step(road_wide_l, tr_s, 0.1, 11.1, ran_yolo=True)
+    # Qua bien (>= 0.22s) -> DELAY_TURN_RIGHT
+    ctrl.step(road_wide_l, [], 0.12, 11.22, ran_yolo=True)
+    o = ctrl.step(road_wide_l, [], 0.12, 11.34, ran_yolo=True)
+    assert o['mode'] == 'DELAY_TURN_RIGHT'
+    # Het delay 0.20s -> vao SWING_OUT_RIGHT (danh trai nhe steer < -0.25!)
+    o = ctrl.step(road_wide_l, [], 0.10, 11.44, ran_yolo=True)
+    assert o['mode'] == 'SWING_OUT_RIGHT' and o['steer'] < -0.25
+    # Het 0.30s mo cua -> chuyen ngay sang TURN_RIGHT (steer > 0.5!)
+    ctrl.step(road_wide_l, [], 0.10, 11.54, ran_yolo=True)
+    o = ctrl.step(road_wide_l, [], 0.12, 11.66, ran_yolo=True)
+    assert o['mode'] == 'TURN_RIGHT' and o['steer'] > 0.5
+
+    # 11b. Mep trai SAT vien ngoai (d_l = 14px < 36px) -> BEV khoa an toan phai bo qua SWING_OUT_RIGHT & re PHAI ngay!
+    ctrl.reset()
+    ctrl.update_params({'right_turn_delay_s': 0.0, 'right_swing_out_s': 0.35, 'sign_exec_h': 26.0})
+    road_tight_l = np.full((64, 128), -4.0, dtype=np.float32)
+    road_tight_l[:, 54:110] = 4.0
+    ctrl.step(road_tight_l, tr_s, 0.1, 12.0, ran_yolo=True)
+    ctrl.step(road_tight_l, tr_s, 0.1, 12.1, ran_yolo=True)
+    ctrl.step(road_tight_l, [], 0.12, 12.22, ran_yolo=True)
+    o = ctrl.step(road_tight_l, [], 0.12, 12.34, ran_yolo=True)
+    assert o['mode'] == 'TURN_RIGHT' and o['steer'] > 0.5, 'BEV guard must skip swing-out near left border: %s' % o['mode']
+
+    # 12. Tu dong LUI QUET BIEN sau khi cua (POST_TURN_REVERSE):
+    # 12a. Khong thay bien -> Phanh (<0) -> Neutral (0) -> Lui (<0) -> Dung quet (0) -> LANE_FOLLOW!
+    ctrl.reset()
+    ctrl.update_params({'left_turn_delay_s': 0.0, 'turn_duration_s': 0.40, 'alley_align_frac': 1.0, 'post_turn_reverse_s': 0.40, 'post_turn_scan_s': 0.20})
+    tl2 = [{'class_id': 2, 'class_name': 'sign_turn_left', 'conf': 0.9, 'h': 40.0, 'cx': 270.0}]
+    ctrl.step(road_str, tl2, 0.1, 13.0, ran_yolo=True)
+    ctrl.step(road_str, tl2, 0.1, 13.1, ran_yolo=True)
+    ctrl.step(road_str, [], 0.12, 13.22, ran_yolo=True)
+    ctrl.step(road_str, [], 0.12, 13.34, ran_yolo=True)  # starts TURN_LEFT (turn_elapsed=0.12)
+    for k in range(3):
+        o = ctrl.step(road_str, [], 0.10, 13.44 + k * 0.1, ran_yolo=True)
+    # Turn finished (0.42s >= 0.40s) with no latched sign -> MUST enter POST_TURN_REVERSE (brake pulse < 0)!
+    assert o['mode'] == 'POST_TURN_REVERSE' and o['throttle'] < 0.0 and o['steer'] == 0.0
+    o = ctrl.step(road_str, [], 0.10, 13.74, ran_yolo=True)  # 0.20s -> neutral pulse (0.0)
+    assert o['mode'] == 'POST_TURN_REVERSE' and o['throttle'] == 0.0
+    o = ctrl.step(road_str, [], 0.15, 13.89, ran_yolo=True)  # 0.35s -> reverse (<0.0)
+    assert o['mode'] == 'POST_TURN_REVERSE' and o['throttle'] < -0.15
+    # 12b. Trong luc lui quet, YOLO phat hien bien sign_turn_right -> khoa ngay & thoat som chay tien!
+    tr_found = [{'class_id': 3, 'class_name': 'sign_turn_right', 'conf': 0.88, 'h': 32.0, 'cx': 265.0}]
+    ctrl.step(road_str, tr_found, 0.10, 13.99, ran_yolo=True)
+    o = ctrl.step(road_str, tr_found, 0.10, 14.09, ran_yolo=True)
+    assert o['mode'] == 'ARM_TURN_RIGHT' and o['latched_sign'] == 'sign_turn_right'
+
+    # 13. Bam vach VANG giua duong (YELLOW_FOLLOW) + Mat line vang chot mieng hem + Bat truc hem som!
+    import cv2  # noqa: E402
+    ctrl.reset()
+    ctrl.update_params({'left_turn_delay_s': 1.50, 'alley_offset_s': 0.15, 'turn_duration_s': 1.0, 'alley_align_frac': 0.60})
+    road_wide = np.full((64, 128), 4.0, dtype=np.float32)
+    # 13a. Tao anh duong den voi vach vang dut lech sang PHAI (x=195) -> xe PHAI bam YELLOW_FOLLOW va danh lai PHAI (>0)!
+    img_yel_r = np.full((240, 320, 3), (18, 18, 18), dtype=np.uint8)
+    for yk in range(95, 232, 26):
+        cv2.rectangle(img_yel_r, (190, yk), (202, yk + 16), (20, 225, 235), -1)
+    o = ctrl.step(road_wide, [], 0.10, 15.0, ran_yolo=True, frame_bgr=img_yel_r)
+    assert o['mode'] == 'YELLOW_FOLLOW' and o['steer'] > 0.08, 'Must follow yellow centerline right: %s' % o
+
+    # 13b. Khoa bien sign_turn_left khi dang bam line vang -> qua bien -> vao DELAY_TURN_LEFT (1.50s) ->
+    #      line vang BIEN MAT tai mieng hem + BEV mo nhanh TRAI -> tu dong chot mieng hem & TURN_LEFT sau ~0.15s!
+    tl_a = [{'class_id': 2, 'class_name': 'sign_turn_left', 'conf': 0.9, 'h': 38.0, 'cx': 270.0}]
+    ctrl.step(road_wide, tl_a, 0.10, 15.1, ran_yolo=True, frame_bgr=img_yel_r)
+    ctrl.step(road_wide, tl_a, 0.10, 15.2, ran_yolo=True, frame_bgr=img_yel_r)
+    ctrl.step(road_wide, [], 0.12, 15.32, ran_yolo=True, frame_bgr=img_yel_r)
+    o = ctrl.step(road_wide, [], 0.12, 15.44, ran_yolo=True, frame_bgr=img_yel_r)
+    assert o['mode'] == 'DELAY_TURN_LEFT'
+    # Den mieng hem: vach vang bien mat (nen den tron) + BEV mo ben TRAI!
+    img_no_yel = np.full((240, 320, 3), (18, 18, 18), dtype=np.uint8)
+    road_alley_l = _make_road_logits(True, False, True)
+    for k in range(5):
+        o = ctrl.step(road_alley_l, [], 0.10, 15.54 + k * 0.10, ran_yolo=True, frame_bgr=img_no_yel)
+    assert o['mode'] == 'TURN_LEFT', 'Yellow-line break + left opening must trigger TURN_LEFT early (not wait 1.5s): %s' % o['mode']
+
+    # 13c. Trong luc dang TURN_LEFT (>= 60% cua 1.0s = 0.6s), BEV thay hem thang giua -> thoat som bam giua hem!
+    for k in range(8):
+        o = ctrl.step(road_str, [], 0.10, 16.1 + k * 0.10, ran_yolo=True, frame_bgr=img_no_yel)
+    assert o['mode'] == 'LANE_FOLLOW', 'Closed-loop alley align should exit turn cleanly into narrow alley: %s' % o['mode']
+
+    # 14. Tach bien bang LINE TRANG lien net (Polar Raycast) cat sach 2 dao xanh soc den ma GIU NGUYEN crosswalk!
+    ctrl.reset()
+    alley = np.full((240, 320, 3), (20, 20, 20), dtype=np.uint8)
+    pts_l = np.array([[0, 240], [70, 240], [125, 82], [0, 82]], np.int32)
+    pts_r = np.array([[320, 240], [250, 240], [195, 82], [320, 82]], np.int32)
+    cv2.fillPoly(alley, [pts_l], (22, 65, 22))
+    cv2.fillPoly(alley, [pts_r], (22, 65, 22))
+    cv2.line(alley, (70, 240), (125, 82), (225, 225, 225), 4)
+    cv2.line(alley, (250, 240), (195, 82), (225, 225, 225), 4)
+    for xk in range(122, 198, 13):
+        cv2.rectangle(alley, (xk, 140), (xk + 6, 158), (225, 225, 225), -1)
+    # Gia lap model road to tran 100% ca 2 dao xanh 2 ben!
+    o = ctrl.step(road_wide, [], 0.10, 17.0, ran_yolo=True, frame_bgr=alley)
+    op = o['openings']
+    assert op['left'] < 0.15 and op['right'] < 0.15, 'Islands behind white borders must be cut: %s' % op
+    assert op['fwd'] >= 0.65 and op['fwd_depth'] >= 220.0, 'Crosswalk in alley must stay open: %s' % op
+
+    # 15. Chot diem re trong hem nho dua vao GOC NGANG TRANG (white_corner_trigger_y):
+    #     Khoa sign_turn_right -> qua bien (delay=1.50s) -> vach ngang goc trang tien sat banh truoc (y>=172)
+    #     -> tu dong chot diem re sau ~0.15s (KHONG can doi het 1.50s)!
+    ctrl.reset()
+    ctrl.update_params({'right_turn_delay_s': 1.50, 'right_swing_out_s': 0.0, 'alley_offset_s': 0.15, 'white_corner_trigger_y': 170.0})
+    # Tao anh hem co vach ngang trang gan banh truoc ben PHAI (y_img=185 -> BEV y ~ 195 >= 170!)
+    alley_corner = np.full((240, 320, 3), (20, 20, 20), dtype=np.uint8)
+    cv2.line(alley_corner, (75, 240), (120, 95), (230, 230, 230), 4)
+    cv2.line(alley_corner, (235, 240), (218, 178), (230, 230, 230), 4)
+    cv2.line(alley_corner, (218, 178), (318, 178), (230, 230, 230), 5)  # goc ngang trang ben PHAI!
+    tr_c = [{'class_id': 3, 'class_name': 'sign_turn_right', 'conf': 0.9, 'h': 38.0, 'cx': 270.0}]
+    ctrl.step(road_wide, tr_c, 0.10, 18.0, ran_yolo=True, frame_bgr=alley)
+    ctrl.step(road_wide, tr_c, 0.10, 18.1, ran_yolo=True, frame_bgr=alley)
+    ctrl.step(road_wide, [], 0.12, 18.22, ran_yolo=True, frame_bgr=alley)
+    o = ctrl.step(road_wide, [], 0.12, 18.34, ran_yolo=True, frame_bgr=alley)
+    assert o['mode'] == 'DELAY_TURN_RIGHT'
+    # Goc ngang trang ben PHAI xuat hien sat banh truoc -> phai chot & TURN_RIGHT ngay trong <=0.30s!
+    for k in range(3):
+        o = ctrl.step(road_wide, [], 0.10, 18.44 + k * 0.10, ran_yolo=True, frame_bgr=alley_corner)
+    assert ctrl.corner_r_y is not None and ctrl.corner_r_y >= 170.0
+    assert o['mode'] == 'TURN_RIGHT', 'White horizontal corner line must lock turn point: %s' % o['mode']
+
+    # 16. Chot diem re tai nga tu bang VACH QUA DUONG (CROSSWALK):
+    #     Khoa sign_turn_left -> qua bien (delay=1.50s) -> banh truoc di qua vach crosswalk (y>=190) -> chot re!
+    ctrl.reset()
+    ctrl.update_params({'left_turn_delay_s': 1.50, 'alley_offset_s': 0.15, 'white_corner_trigger_y': 170.0})
+    alley_no_cw = np.full((240, 320, 3), (20, 20, 20), dtype=np.uint8)
+    cv2.line(alley_no_cw, (70, 240), (125, 82), (225, 225, 225), 4)
+    cv2.line(alley_no_cw, (250, 240), (195, 82), (225, 225, 225), 4)
+    alley_near_cw = alley_no_cw.copy()
+    for xk in range(105, 215, 16):
+        cv2.rectangle(alley_near_cw, (xk, 185), (xk + 7, 208), (230, 230, 230), -1)
+    tl_cw = [{'class_id': 2, 'class_name': 'sign_turn_left', 'conf': 0.9, 'h': 38.0, 'cx': 270.0}]
+    ctrl.step(road_wide, tl_cw, 0.10, 19.0, ran_yolo=True, frame_bgr=alley_no_cw)
+    ctrl.step(road_wide, tl_cw, 0.10, 19.1, ran_yolo=True, frame_bgr=alley_no_cw)
+    ctrl.step(road_wide, [], 0.12, 19.22, ran_yolo=True, frame_bgr=alley_no_cw)
+    o = ctrl.step(road_wide, [], 0.12, 19.34, ran_yolo=True, frame_bgr=alley_no_cw)
+    assert o['mode'] == 'DELAY_TURN_LEFT'
+    for k in range(3):
+        o = ctrl.step(road_wide, [], 0.10, 19.44 + k * 0.10, ran_yolo=True, frame_bgr=alley_near_cw)
+    assert ctrl.crosswalk_y is not None and ctrl.crosswalk_y >= 188.0
+    assert o['mode'] == 'TURN_LEFT', 'Crosswalk before intersection must lock turn point: %s' % o['mode']
+
+    # 17. Hai bien cung xuat hien ben phai (1 bien gan duong o giua, 1 bien xa o lan ngoai):
+    # 17a. Cung tam gan (vd STRAIGHT cx=205 h=44 vs RIGHT cx=265 h=48) -> PHAI chon bien GAN DUONG O GIUA NHAT (STRAIGHT)!
+    ctrl.reset()
+    two_parallel = [
+        {'class_id': 3, 'class_name': 'sign_turn_right', 'conf': 0.90, 'h': 48.0, 'cx': 265.0, 'bbox': [245, 95, 285, 143]},
+        {'class_id': 4, 'class_name': 'sign_go_straight', 'conf': 0.85, 'h': 44.0, 'cx': 205.0, 'bbox': [187, 97, 223, 141]},
+    ]
+    ctrl.step(road_str, two_parallel, 0.10, 20.0, ran_yolo=True)
+    o = ctrl.step(road_str, two_parallel, 0.10, 20.1, ran_yolo=True)
+    assert o['latched_sign'] == 'sign_go_straight' and o['mode'] == 'STRAIGHT_LOCK', (
+        'Inner sign closest to center road must beat outer parallel-lane sign: %s' % o
+    )
+    # 17b. Bien nho xiu o nga tu phia xa (h=18, cx=185) vs bien lon ngay sat xe (h=58, cx=268) -> VAN chon bien gan (h=58)!
+    ctrl.reset()
+    near_vs_far = [
+        {'class_id': 4, 'class_name': 'sign_go_straight', 'conf': 0.85, 'h': 18.0, 'cx': 185.0, 'bbox': [178, 95, 192, 113]},
+        {'class_id': 3, 'class_name': 'sign_turn_right', 'conf': 0.90, 'h': 58.0, 'cx': 268.0, 'bbox': [243, 88, 293, 146]},
+    ]
+    ctrl.step(road_str, near_vs_far, 0.10, 20.5, ran_yolo=True)
+    o = ctrl.step(road_str, near_vs_far, 0.10, 20.6, ran_yolo=True)
+    assert o['latched_sign'] == 'sign_turn_right' and o['mode'] == 'ARM_TURN_RIGHT', (
+        'Close curb sign must still beat tiny far next-intersection sign: %s' % o
+    )
+
+    # 18. Bien CAM VAO (sign_no_entry): chi duoc DI THANG hoac RE TRAI -> UU TIEN DI THANG!
+    # 18a. Nga tu co ca duong THANG va nhanh TRAI mo -> PHAI chon DI THANG (NO_ENTRY_STRAIGHT), KHONG re trai!
+    ctrl.reset()
+    ne_close = [{'class_id': 5, 'class_name': 'sign_no_entry', 'conf': 0.90, 'h': 52.0, 'cx': 275.0}]
+    ctrl.step(road_4way, ne_close, 0.10, 21.0, ran_yolo=True)
+    o = ctrl.step(road_4way, ne_close, 0.10, 21.1, ran_yolo=True)
+    assert o['mode'] == 'NO_ENTRY_STRAIGHT' and abs(o['steer']) < 0.25, (
+        'NO_ENTRY with straight open MUST prioritize going straight: %s' % o
+    )
+    # Di thang qua bien (>= 0.55s) -> hoan tat GO_STRAIGHT & tra ve LANE_FOLLOW!
+    for k in range(6):
+        o = ctrl.step(road_4way, [], 0.10, 21.2 + k * 0.10, ran_yolo=True)
+    assert o['mode'] == 'LANE_FOLLOW' and any(e['action'] == 'GO_STRAIGHT' for e in ctrl.signs_obeyed)
+
+    # 18b. Nga 3 chu T phia truoc CUT (khong di thang duoc), ca trai & phai deu mo -> PHAI RE TRAI (khong vao cam phai)!
+    ctrl.reset()
+    road_t_both = _make_road_logits(True, True, False)
+    ctrl.step(road_t_both, ne_close, 0.10, 22.0, ran_yolo=True)
+    o = ctrl.step(road_t_both, ne_close, 0.10, 22.1, ran_yolo=True)
+    assert o['mode'] == 'TURN_LEFT' and o['steer'] < -0.5, (
+        'NO_ENTRY with straight closed MUST turn LEFT: %s' % o
+    )
+
+    # 19. Den giao thong 2 pha (APPROACH_RED -> WAIT_RED dung dung truoc vach & van thay den + giu yen qua khoang tat!):
+    ctrl.reset()
+    ctrl.update_params({'red_stop_cy': 26.0, 'v_red_approach': 0.17, 'red_clear_s': 4.0})
+    # 19a. Den do o xa (cy=50px > 26px) -> vao APPROACH_RED (bo cham lai vach, KHONG dung qua xa!)
+    red_far = [{'class_id': 7, 'class_name': 'tl_red', 'conf': 0.85, 'h': 14.0, 'cx': 225.0, 'cy': 50.0}]
+    o = ctrl.step(road_str, red_far, 0.10, 23.0, ran_yolo=True)
+    assert o['mode'] == 'APPROACH_RED' and 0.0 < o['throttle'] <= 0.18, 'Far red must creep gently: %s' % o
+    # 19b. Xe tien sat vach, den do dang len y=22px <= 26px -> DUNG NGAY (WAIT_RED, throttle=0) truoc vach!
+    red_stop = [{'class_id': 7, 'class_name': 'tl_red', 'conf': 0.88, 'h': 18.0, 'cx': 258.0, 'cy': 22.0}]
+    o = ctrl.step(road_str, red_stop, 0.10, 23.1, ran_yolo=True)
+    assert o['mode'] == 'WAIT_RED' and o['throttle'] == 0.0, 'Must stop right at stop-line cy: %s' % o
+    # 19c. Khoang tat chuyen giao (0 box trong 2.5s < 4.0s) -> VAN DUNG YEN, KHONG vuot som!
+    for k in range(25):
+        o = ctrl.step(road_str, [], 0.10, 23.2 + k * 0.10, ran_yolo=True)
+        assert o['mode'] == 'WAIT_RED' and o['throttle'] == 0.0, 'Must hold through dark gap at step %d: %s' % (k, o)
+    # 19d. Den XANH bat sang -> chay tiep NGAY LAP TUC!
+    grn_on = [{'class_id': 9, 'class_name': 'tl_green', 'conf': 0.85, 'h': 20.0, 'cx': 258.0, 'cy': 18.0}]
+    o = ctrl.step(road_str, grn_on, 0.10, 25.8, ran_yolo=True)
+    assert o['mode'] == 'LANE_FOLLOW' and o['throttle'] > 0.0, 'Green light must resume immediately: %s' % o
+    # 19e. Luoi an toan: dang APPROACH_RED gan vach (cy=34px) ma den chuyen sang khoang tat -> DUNG NGAY!
+    ctrl.reset()
+    ctrl.update_params({'red_stop_cy': 26.0, 'red_clear_s': 4.0})
+    red_mid = [{'class_id': 7, 'class_name': 'tl_red', 'conf': 0.85, 'h': 17.0, 'cx': 242.0, 'cy': 34.0}]
+    o = ctrl.step(road_str, red_mid, 0.10, 26.0, ran_yolo=True)
+    assert o['mode'] == 'APPROACH_RED'
+    o = ctrl.step(road_str, [], 0.10, 26.1, ran_yolo=True)
+    assert o['mode'] == 'WAIT_RED' and o['throttle'] == 0.0, 'Dark gap right near stop line must stop safely: %s' % o
+    # 19f. Loc bao nham den giao thong duoi mat duong (cy=125 > 108) -> PHAI BO QUA;
+    #      nhung van bat duoc den do goc xien o nua tren (cx=92 >= 80, cy=32 <= 108)!
+    ctrl.reset()
+    fake_road_red = [{'class_id': 7, 'class_name': 'tl_red', 'conf': 0.80, 'h': 14.0, 'cx': 170.0, 'cy': 125.0}]
+    o = ctrl.step(road_str, fake_road_red, 0.10, 27.0, ran_yolo=True)
+    assert o['mode'] == 'LANE_FOLLOW', 'Road-surface false TL (cy>108) must be ignored: %s' % o
+    angled_red = [{'class_id': 7, 'class_name': 'tl_red', 'conf': 0.85, 'h': 16.0, 'cx': 92.0, 'cy': 32.0}]
+    o = ctrl.step(road_str, angled_red, 0.10, 27.1, ran_yolo=True)
+    assert o['mode'] == 'APPROACH_RED', 'Angled overhead TL (cx=92, cy=32) must be detected: %s' % o
+    print('[OK] test_fsm_see_sense_decide')
+
+
+def test_engine_synthetic_and_log():
+    tmp = tempfile.mkdtemp(prefix='sc_repo_test_')
+    try:
+        eng = SmartCityEngine(
+            config_path=os.path.join(ROOT, 'configs', 'hardware.yaml'),
+            overrides=[os.path.join(ROOT, 'configs', 'smart_city_see.yaml')],
+            source_kind='synthetic',
+            driver_kind='dryrun',
+            sync_see=True,
+            log_dir=tmp,
+            n_frames=6,
+        )
+        eng.open_camera()
+        eng.arm()
+        log_path = eng.logger.path
+        for _ in range(5):
+            info = eng.step_once()
+            assert info is not None
+        vis = eng.render_preview_bgr()
+        assert vis is not None and vis.shape[1] == 640
+        eng.close()
+        assert os.path.isfile(log_path) and os.path.getsize(log_path) > 100
+        print('[OK] test_engine_synthetic_and_log (%s)' % os.path.basename(log_path))
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def test_arrow_verifier():
+    av = DirectionalArrowVerifier(os.path.join(ROOT, 'configs', 'arrow_templates.json'))
+    assert av.enabled and len(av.templates) == 3
+
+    def _draw_blue_sign(kind):
+        # Tao anh gia lap bien tron xanh + mui ten trang tren nen phong tu do
+        im = np.full((60, 60, 3), (120, 125, 130), dtype=np.uint8)
+        cv2.circle(im, (30, 30), 22, (165, 95, 45), -1)
+        if kind == 'sign_turn_left':
+            cv2.rectangle(im, (33, 21), (39, 46), (240, 240, 240), -1)
+            cv2.rectangle(im, (21, 20), (38, 26), (240, 240, 240), -1)
+            pts = np.array([[14, 23], [24, 15], [24, 31]], np.int32)
+            cv2.fillPoly(im, [pts], (240, 240, 240))
+        elif kind == 'sign_turn_right':
+            cv2.rectangle(im, (21, 21), (27, 46), (240, 240, 240), -1)
+            cv2.rectangle(im, (22, 20), (39, 26), (240, 240, 240), -1)
+            pts = np.array([[46, 23], [36, 15], [36, 31]], np.int32)
+            cv2.fillPoly(im, [pts], (240, 240, 240))
+        elif kind == 'sign_go_straight':
+            cv2.rectangle(im, (27, 22), (33, 46), (240, 240, 240), -1)
+            pts = np.array([[30, 12], [21, 24], [39, 24]], np.int32)
+            cv2.fillPoly(im, [pts], (240, 240, 240))
+        return im
+
+    import cv2  # noqa: E402
+    for true_cls in ('sign_turn_left', 'sign_turn_right', 'sign_go_straight'):
+        img = _draw_blue_sign(true_cls)
+        # Gia lap YOLO bi lech nhan sang sign_turn_right -> ArrowVerifier phai sua ve dung true_cls!
+        dets = [{'class_id': 3, 'class_name': 'sign_turn_right', 'conf': 0.80, 'bbox': [8.0, 8.0, 52.0, 52.0]}]
+        av.verify_detections(img, dets)
+        assert dets[0]['class_name'] == true_cls, 'Expected %s, got %s' % (true_cls, dets[0]['class_name'])
+    print('[OK] test_arrow_verifier')
+
+
+def test_road_barrier_guard():
+    import cv2  # noqa: E402
+    guard = SmartCityRoadGuard(enabled=True, roi_top=0.34)
+    # Tao anh mo phong goc khuyet chu L tren sa ban B:
+    # - Nua duoi: mat duong xam Smart City + vach ke trang crosswalk ben trong duong
+    # - Giua: vien CAM/DO chan ngang
+    # - Nua tren: mang TRANG LON ngoai duong (vong tron xanh la!)
+    img = np.full((240, 320, 3), (225, 225, 225), dtype=np.uint8)
+    img[155:240, :] = (90, 92, 90)
+    # Vach crosswalk mong ben trong mat duong (phai duoc GIU NGUYEN!)
+    for xk in range(40, 260, 28):
+        cv2.rectangle(img, (xk, 188), (xk + 10, 206), (220, 220, 220), -1)
+    # Vien cam/do ngan cach duong va vung trang ngoai duong
+    cv2.line(img, (0, 155), (320, 155), (35, 85, 215), 5)
+
+    # Gia lap model SpeedTrack bi to xanh tran 100% ca vung trang ngoai duong!
+    raw_logits = np.full((64, 128), 3.0, dtype=np.float32)
+    out = guard.refine(raw_logits, img)
+    # Vung trang ngoai duong (top rows 0..24) PHAI bi chan sach (<= 0)!
+    assert float((out[:24, :] > 0.0).mean()) == 0.0, 'Off-road white region must be blocked 100%!'
+    # Mat duong xam + vach crosswalk ben duoi (rows 42..62) PHAI duoc giu nguyen (> 85%)!
+    assert float((out[42:62, 16:112] > 0.0).mean()) > 0.85, 'Road + crosswalk inside road must be preserved!'
+    print('[OK] test_road_barrier_guard')
+
+
+def main():
+    test_preprocess_and_parking_spec()
+    test_road_barrier_guard()
+    test_arrow_verifier()
+    test_real_models()
+    test_fsm_see_sense_decide()
+    test_engine_synthetic_and_log()
+    print('ALL SMART CITY TESTS PASSED!')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

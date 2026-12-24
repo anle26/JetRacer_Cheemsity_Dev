@@ -1,0 +1,18 @@
+# Caches va moi truong Python cuc bo
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+.venv/
+.venv_cuda/
+venv/
+
+# Cau hinh rieng va metadata he dieu hanh
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db
+Desktop.ini

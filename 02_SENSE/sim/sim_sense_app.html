@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JetRacer SENSE — 2D LiDAR Simulator &amp; Real Replay</title>
+<style>
+  :root {
+    --bg: #0b1120; --panel: #111827; --card: #1e293b; --border: #334155;
+    --text: #e2e8f0; --muted: #94a3b8; --blue: #38bdf8; --green: #22c55e;
+    --amber: #f59e0b; --red: #ef4444; --cyan: #06b6d4;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; background: var(--bg); color: var(--text); }
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 18px; background: var(--panel); border-bottom: 1px solid var(--border);
+  }
+  header h1 { margin: 0; font-size: 16px; color: var(--blue); letter-spacing: .3px; }
+  .badge { padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; background: #1d4ed8; color: #fff; }
+  .badge.ok { background: #15803d; } .badge.warn { background: #b45309; } .badge.err { background: #b91c1c; }
+  .layout { display: grid; grid-template-columns: 1fr 390px; gap: 12px; padding: 12px; height: calc(100vh - 50px); }
+  .left-col { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+  .canvas-row { display: grid; grid-template-columns: 1fr 320px; gap: 10px; flex: 1; min-height: 0; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; min-height: 0; }
+  .card h2 { margin: 0 0 8px; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; display: flex; justify-content: space-between; }
+  canvas { width: 100%; height: 100%; background: #070b14; border-radius: 8px; display: block; }
+  .metrics { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+  .metric { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 8px; text-align: center; }
+  .metric .lbl { font-size: 10px; color: var(--muted); text-transform: uppercase; }
+  .metric .val { font-size: 16px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .right-col { display: flex; flex-direction: column; gap: 10px; overflow-y: auto; padding-right: 2px; }
+  .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+  .tab-btn { background: var(--card); border: 1px solid var(--border); color: var(--muted); padding: 8px 4px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 12px; }
+  .tab-btn.active { background: #0284c7; color: #fff; border-color: #38bdf8; }
+  .btn-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  button.ctrl { flex: 1; min-width: 76px; padding: 8px 10px; border-radius: 7px; border: 1px solid var(--border); background: var(--card); color: var(--text); font-weight: 600; font-size: 12px; cursor: pointer; }
+  button.ctrl.primary { background: #16a34a; border-color: #22c55e; color: #fff; }
+  button.ctrl.warn { background: #d97706; border-color: #f59e0b; color: #fff; }
+  button.ctrl.blue { background: #0284c7; border-color: #38bdf8; color: #fff; }
+  button.ctrl:hover { filter: brightness(1.12); }
+  select, input[type="number"] { width: 100%; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--border); background: #0f172a; color: var(--text); font-size: 12px; }
+  .field { margin-bottom: 8px; }
+  .field label { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 3px; }
+  .field label span { color: var(--blue); font-weight: 700; font-variant-numeric: tabular-nums; }
+  input[type="range"] { width: 100%; accent-color: #38bdf8; }
+  .chk { display: flex; align-items: center; gap: 8px; font-size: 12px; margin: 5px 0; cursor: pointer; }
+  .log-box { font-family: Consolas, monospace; font-size: 11px; background: #070b14; border: 1px solid var(--border); border-radius: 6px; padding: 6px; height: 110px; overflow-y: auto; color: #cbd5e1; }
+  .legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 11px; color: var(--muted); margin-top: 6px; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
+  .hint { font-size: 11px; color: var(--muted); background: #0f172a; border: 1px solid var(--border); padding: 7px; border-radius: 6px; line-height: 1.45; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>JetRacer SENSE — 2D LiDAR Simulator &amp; Real Replay (jetracer_04 Calibrated)</h1>
+  <div style="display:flex; gap:8px; align-items:center;">
+    <span id="badge-mode" class="badge">AUTO</span>
+    <span id="badge-loop" class="badge warn">DANG CHAY</span>
+    <span id="badge-checkpoint" class="badge hidden"></span>
+  </div>
+</header>
+
+<div class="layout">
+  <div class="left-col">
+    <div class="canvas-row">
+      <div class="card">
+        <h2><span>Sa Ban Smart City 2D (6.80m x 3.26m | 1:1 LiDAR)</span><span id="lbl-scenario" style="color:var(--blue)"></span></h2>
+        <canvas id="cv-map"></canvas>
+        <div class="legend">
+          <span><i class="dot" style="background:#22c55e"></i>Tia LiDAR that</span>
+          <span><i class="dot" style="background:#f59e0b"></i>Tuong tai tao</span>
+          <span><i class="dot" style="background:#06b6d4"></i>Huong FTG</span>
+          <span><i class="dot" style="background:#38bdf8"></i>Quy dao that</span>
+          <span><i class="dot" style="background:#fb923c"></i>Odom Scan-Match</span>
+          <span><i class="dot" style="background:#ef4444"></i>Checkpoint trước cửa rẽ</span>
+          <span><i class="dot" style="background:#e879f9"></i>Tuong Ao khoa ngo cut</span>
+          <span><i class="dot" style="background:#facc15"></i>Nhánh chưa đi / đang thử</span>
+          <span><i class="dot" style="background:#4ade80"></i>Nhánh đã đi</span>
+          <span><i class="dot" style="background:#fb7185"></i>Nhánh bị chặn</span>
+        </div>
+      </div>
+      <div class="card">
+        <h2><span>Ego-Radar (giong Tab 2)</span><span id="lbl-infer" style="color:var(--green)">0.0 ms</span></h2>
+        <canvas id="cv-radar"></canvas>
+      </div>
+    </div>
+
+    <div class="metrics">
+      <div class="metric"><div class="lbl">Truoc / Trai / Phai</div><div class="val" id="m-flr">--</div></div>
+      <div class="metric"><div class="lbl">Lai / Ga (Nav)</div><div class="val" id="m-cmd">--</div></div>
+      <div class="metric"><div class="lbl">Khe An Toan Min</div><div class="val" id="m-cl">--</div></div>
+      <div class="metric"><div class="lbl">Va Cham</div><div class="val" id="m-col">0</div></div>
+      <div class="metric"><div class="lbl">Quang Duong (That/Est)</div><div class="val" id="m-dist">--</div></div>
+      <div class="metric"><div class="lbl">Tien Do / Thoi Gian</div><div class="val" id="m-prog">--</div></div>
+    </div>
+  </div>
+
+  <div class="right-col">
+    <div class="tabs">
+      <button class="tab-btn active" id="tab-auto" onclick="switchMode('auto')">1. Tu Hanh (Sim)</button>
+      <button class="tab-btn" id="tab-manual" onclick="switchMode('manual')">2. Lai WASD (Sim)</button>
+      <button class="tab-btn" id="tab-replay" onclick="switchMode('replay')">3. Replay Data That</button>
+    </div>
+
+    <div class="card" id="panel-sim">
+      <h2>Dieu Khien Gia Lap</h2>
+      <div class="btn-row">
+        <button class="ctrl primary" id="btn-run" onclick="postAct({action:'toggle_run'})">Tam Dung</button>
+        <button class="ctrl" onclick="postAct({action:'step'})">+1 Buoc</button>
+        <button class="ctrl warn" onclick="postAct({action:'reset'})">Reset</button>
+      </div>
+
+      <div class="field">
+        <label>Bo lai (FTG v2 hoac ONNX da train)</label>
+        <select id="sel-policy" onchange="changePolicy()"></select>
+      </div>
+      <div class="field">
+        <label>Kich ban thi dau</label>
+        <select id="sel-scenario" onchange="changeScenario()"></select>
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+        <div class="field">
+          <label>Seed (Cap 3)</label>
+          <input type="number" id="inp-seed" value="42" onchange="changeScenario()">
+        </div>
+        <div class="field">
+          <label>Toc do mo phong <span id="v-mult">1.5x</span></label>
+          <input type="range" min="0.5" max="6.0" step="0.5" value="1.5" oninput="setSpeed(this.value)">
+        </div>
+      </div>
+
+      <label class="chk"><input type="checkbox" id="chk-noise" checked onchange="syncFlags()"> Nhieu &amp; mat tia goc liec RPLIDAR A1M8 that</label>
+      <label class="chk"><input type="checkbox" id="chk-anchor" checked onchange="syncFlags()"> Checkpoint, bộ nhớ ngã ba và tường ảo</label>
+      <label class="chk"><input type="checkbox" id="chk-dr" onchange="syncFlags()"> Bat Domain Randomization (truot banh + nhieu)</label>
+      <label class="chk"><input type="checkbox" id="chk-odom" onchange="syncFlags()"> Dung True /odom (bo tick = Odom=NO Scan-Match)</label>
+
+      <div id="manual-hint" class="hint hidden" style="margin-top:6px;">
+        <b>Che do Lai WASD trong Sim:</b> Giu <b>W/S</b> (tien/lui), <b>A/D</b> (trai/phai), <b>Shift</b> (cham 75%).
+      </div>
+    </div>
+
+    <div class="card hidden" id="panel-replay">
+      <h2>Phat Lai Du Lieu That (jetracer_04)</h2>
+      <div class="field">
+        <label>Chon phien da thu (02_SENSE/data/sense_lidar)</label>
+        <select id="sel-session" onchange="loadReplay()"></select>
+      </div>
+      <div class="btn-row">
+        <button class="ctrl primary" onclick="postAct({action:'toggle_run'})">Chay / Dung</button>
+        <button class="ctrl" onclick="postAct({action:'step'})">+1 Frame</button>
+        <button class="ctrl warn" onclick="postAct({action:'reset'})">Ve Dau</button>
+      </div>
+      <div class="field">
+        <label>Frame <span id="v-frame">0 / 0</span></label>
+        <input type="range" id="rng-frame" min="0" max="100" value="0" onchange="seekReplay(this.value)">
+      </div>
+      <div class="hint" id="replay-cmp">So sanh Human WASD vs FTG v2...</div>
+    </div>
+
+    <div class="card">
+      <h2><span>Tinh Chinh FTG v2 (Live)</span><button class="ctrl blue" style="flex:0;padding:3px 8px;font-size:11px;" onclick="saveCfg()">Luu Config</button></h2>
+      <div id="sliders-box"></div>
+    </div>
+
+    <div class="card">
+      <h2>Nhat Ky Su Kien</h2>
+      <div class="log-box" id="log-box"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const SLIDER_SPECS = [
+  ['v_cruise', 'Ga chay thang (v_cruise)', 0.14, 0.36, 0.01],
+  ['v_turn', 'Ga vao cua (v_turn)', 0.12, 0.28, 0.01],
+  ['steer_gain', 'Do nhay lai (steer_gain)', 0.70, 1.80, 0.05],
+  ['bubble_radius_m', 'Bong vat can (bubble m)', 0.10, 0.22, 0.005],
+  ['wall_keep_dist_m', 'Giu cach tuong (m)', 0.14, 0.32, 0.01],
+  ['reverse_trigger_m', 'Nguong lui (m)', 0.16, 0.32, 0.01],
+  ['fov_deg', 'Goc nhin FOV (deg)', 65, 115, 5],
+  ['junction_bias', 'Uu tien nga 3 (-1P / 0 / +1T)', -1.0, 1.0, 0.2],
+];
+
+let INIT = null;
+let TRACK = null;
+let CUR_MODE = 'auto';
+const KEYS = {w:false, s:false, a:false, d:false, shift:false};
+
+async function postAct(payload) {
+  const res = await fetch('/api/action', {
+    method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload)
+  });
+  const data = await res.json();
+  if (data.track) TRACK = data.track;
+  if (data.params) syncSliders(data.params);
+  return data;
+}
+
+function buildSliders(params) {
+  const box = document.getElementById('sliders-box');
+  box.innerHTML = '';
+  for (const [k, lbl, mn, mx, st] of SLIDER_SPECS) {
+    const v = params[k] !== undefined ? params[k] : mn;
+    const div = document.createElement('div');
+    div.className = 'field';
+    div.innerHTML = `<label>${lbl}<span id="sv-${k}">${Number(v).toFixed(3).replace(/\.?0+$/,'')}</span></label>
+      <input type="range" id="sl-${k}" min="${mn}" max="${mx}" step="${st}" value="${v}">`;
+    box.appendChild(div);
+    div.querySelector('input').addEventListener('input', e => {
+      const nv = parseFloat(e.target.value);
+      document.getElementById('sv-' + k).textContent = nv.toFixed(3).replace(/\.?0+$/,'');
+      const obj = {}; obj[k] = nv;
+      postAct({action:'set_params', params: obj});
+    });
+  }
+}
+function syncSliders(params) {
+  for (const [k] of SLIDER_SPECS) {
+    const el = document.getElementById('sl-' + k);
+    if (el && params[k] !== undefined) {
+      el.value = params[k];
+      document.getElementById('sv-' + k).textContent = Number(params[k]).toFixed(3).replace(/\.?0+$/,'');
+    }
+  }
+}
+
+async function switchMode(m) {
+  CUR_MODE = m;
+  ['auto','manual','replay'].forEach(x => document.getElementById('tab-'+x).classList.toggle('active', x===m));
+  document.getElementById('panel-sim').classList.toggle('hidden', m==='replay');
+  document.getElementById('panel-replay').classList.toggle('hidden', m!=='replay');
+  document.getElementById('manual-hint').classList.toggle('hidden', m!=='manual');
+  await postAct({action:'set_mode', mode:m});
+}
+
+async function changePolicy() {
+  const p = document.getElementById('sel-policy').value;
+  await postAct({action:'set_policy', path: p});
+}
+async function changeScenario() {
+  const sc = document.getElementById('sel-scenario').value;
+  const seed = parseInt(document.getElementById('inp-seed').value || '42', 10);
+  await postAct({action:'set_scenario', scenario: sc, seed});
+}
+function setSpeed(v) {
+  document.getElementById('v-mult').textContent = v + 'x';
+  postAct({action:'set_flags', speed_mult: parseFloat(v)});
+}
+function syncFlags() {
+  postAct({
+    action:'set_flags',
+    realistic_noise: document.getElementById('chk-noise').checked,
+    use_anchor_memory: document.getElementById('chk-anchor').checked,
+    domain_rand: document.getElementById('chk-dr').checked,
+    use_true_odom: document.getElementById('chk-odom').checked,
+  });
+}
+function loadReplay() {
+  postAct({action:'load_replay', session: document.getElementById('sel-session').value});
+}
+function seekReplay(v) { postAct({action:'replay_seek', frame: parseInt(v, 10)}); }
+async function saveCfg() {
+  const r = await postAct({action:'save_config'});
+  alert(r.ok ? ('Da luu config -> ' + r.saved_to) : ('Loi: ' + r.error));
+}
+
+function bindKeys() {
+  const mapKey = k => ({'w':'w','arrowup':'w','s':'s','arrowdown':'s','a':'a','arrowleft':'a','d':'d','arrowright':'d','shift':'shift'}[k.toLowerCase()]);
+  window.addEventListener('keydown', e => {
+    const mk = mapKey(e.key);
+    if (mk && CUR_MODE === 'manual') {
+      e.preventDefault();
+      if (!KEYS[mk]) { KEYS[mk] = true; postAct({action:'manual_keys', keys: KEYS}); }
+    }
+  });
+  window.addEventListener('keyup', e => {
+    const mk = mapKey(e.key);
+    if (mk && CUR_MODE === 'manual') {
+      KEYS[mk] = false; postAct({action:'manual_keys', keys: KEYS});
+    }
+  });
+}
+
+function resizeCanvas(cv) {
+  const rect = cv.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  const w = Math.max(100, Math.floor(rect.width * dpr));
+  const h = Math.max(100, Math.floor(rect.height * dpr));
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  return [w, h];
+}
+
+function drawTrackAndCar(st) {
+  const cv = document.getElementById('cv-map');
+  const [Wpx, Hpx] = resizeCanvas(cv);
+  const ctx = cv.getContext('2d');
+  ctx.clearRect(0, 0, Wpx, Hpx);
+  if (!TRACK) return;
+
+  const pad = 26;
+  const sx = (Wpx - 2 * pad) / TRACK.width_m;
+  const sy = (Hpx - 2 * pad) / TRACK.height_m;
+  const sc = Math.min(sx, sy);
+  const ox = (Wpx - TRACK.width_m * sc) * 0.5;
+  const oy = (Hpx + TRACK.height_m * sc) * 0.5;
+  const mx = x => ox + x * sc;
+  const my = y => oy - y * sc;
+
+  // Mat duong den Smart City
+  ctx.fillStyle = '#111827';
+  ctx.fillRect(mx(0), my(TRACK.height_m), TRACK.width_m * sc, TRACK.height_m * sc);
+
+  // 6 dao trung tam
+  for (const [x0, y0, x1, y1] of TRACK.islands) {
+    ctx.fillStyle = '#14532d';
+    ctx.fillRect(mx(x0), my(y1), (x1 - x0) * sc, (y1 - y0) * sc);
+    ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 2.5;
+    ctx.strokeRect(mx(x0), my(y1), (x1 - x0) * sc, (y1 - y0) * sc);
+  }
+
+  // Tuong bao ngoai trang
+  ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 3.5;
+  ctx.strokeRect(mx(0), my(TRACK.height_m), TRACK.width_m * sc, TRACK.height_m * sc);
+
+  // Vach chan formex
+  ctx.strokeStyle = '#f1f5f9'; ctx.lineWidth = 4;
+  for (const [x0, y0, x1, y1] of TRACK.barriers) {
+    ctx.beginPath(); ctx.moveTo(mx(x0), my(y0)); ctx.lineTo(mx(x1), my(y1)); ctx.stroke();
+  }
+
+  // Vat can hop
+  for (const [x0, y0, x1, y1] of TRACK.obstacles) {
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(mx(x0), my(y1), (x1 - x0) * sc, (y1 - y0) * sc);
+    ctx.strokeStyle = '#fecaca'; ctx.lineWidth = 1.5;
+    ctx.strokeRect(mx(x0), my(y1), (x1 - x0) * sc, (y1 - y0) * sc);
+  }
+
+  // Khung sat 4 chan & tru tron
+  for (const [cx, cy, r, kind] of TRACK.circles) {
+    ctx.fillStyle = kind === 'metal_leg' ? '#fb7185' : '#f97316';
+    ctx.beginPath(); ctx.arc(mx(cx), my(cy), Math.max(4, r * sc), 0, Math.PI * 2); ctx.fill();
+  }
+
+  // Vong xuat phat / ve dich
+  const [sx0, sy0] = TRACK.start_pose;
+  ctx.strokeStyle = 'rgba(34,197,94,0.6)'; ctx.lineWidth = 2; ctx.setLineDash([5, 4]);
+  ctx.beginPath(); ctx.arc(mx(sx0), my(sy0), 0.45 * sc, 0, Math.PI * 2); ctx.stroke();
+  ctx.setLineDash([]);
+
+  if (TRACK.name === 'a2_left_deadend') {
+    const [jx, jy] = TRACK.waypoints[1];
+    const tipX = jx - 0.44;
+    ctx.strokeStyle = '#f87171';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 4]);
+    ctx.beginPath();
+    ctx.moveTo(mx(jx - 0.07), my(jy - 0.53));
+    ctx.quadraticCurveTo(mx(jx - 0.07), my(jy), mx(tipX), my(jy));
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.moveTo(mx(tipX + 0.10), my(jy + 0.06));
+    ctx.lineTo(mx(tipX), my(jy));
+    ctx.lineTo(mx(tipX + 0.10), my(jy - 0.06));
+    ctx.stroke();
+  }
+
+  if (!st) return;
+
+  // Quy dao uoc luong Scan-Match (cam dut net)
+  if (st.est_traj && st.est_traj.length > 1) {
+    ctx.strokeStyle = 'rgba(251,146,60,0.85)'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
+    ctx.beginPath();
+    st.est_traj.forEach(([x, y], i) => i ? ctx.lineTo(mx(x), my(y)) : ctx.moveTo(mx(x), my(y)));
+    ctx.stroke(); ctx.setLineDash([]);
+  }
+
+  // Quy dao that (xanh duong)
+  if (st.trajectory && st.trajectory.length > 1) {
+    ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    st.trajectory.forEach(([x, y], i) => i ? ctx.lineTo(mx(x), my(y)) : ctx.moveTo(mx(x), my(y)));
+    ctx.stroke();
+  }
+
+  // Chuoi dau vet Breadcrumbs (cham vang nho)
+  if (st.breadcrumbs && st.breadcrumbs.length) {
+    ctx.fillStyle = 'rgba(250,204,21,0.55)';
+    for (const [bx, by] of st.breadcrumbs) {
+      ctx.fillRect(mx(bx) - 1.5, my(by) - 1.5, 3, 3);
+    }
+  }
+
+  // Tuong Ao khoa nhanh cut (vach tim magenta noi bat!)
+  if (st.virtual_walls && st.virtual_walls.length) {
+    ctx.strokeStyle = '#e879f9'; ctx.lineWidth = 4; ctx.setLineDash([7, 4]);
+    for (const [x0, y0, x1, y1] of st.virtual_walls) {
+      ctx.beginPath(); ctx.moveTo(mx(x0), my(y0)); ctx.lineTo(mx(x1), my(y1)); ctx.stroke();
+    }
+    ctx.setLineDash([]);
+  }
+
+  // Tia LiDAR 180 (raw xanh la, recon goc liec vang cam)
+  const rRaw = st.ranges_180 || [];
+  const vRaw = st.valid_180 || [];
+  const rRec = st.recon_180 || [];
+  const mRec = st.recon_mask || [];
+  for (let i = 0; i < rRec.length; i++) {
+    const a = st.yaw + (-180 + i * 2) * Math.PI / 180;
+    if (vRaw[i]) {
+      const px = st.x + rRaw[i] * Math.cos(a), py = st.y + rRaw[i] * Math.sin(a);
+      ctx.fillStyle = rRaw[i] < 0.35 ? '#ef4444' : '#22c55e';
+      ctx.fillRect(mx(px) - 1.6, my(py) - 1.6, 3.2, 3.2);
+    } else if (mRec[i] === 2) {
+      const px = st.x + rRec[i] * Math.cos(a), py = st.y + rRec[i] * Math.sin(a);
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(mx(px) - 1.4, my(py) - 1.4, 2.8, 2.8);
+    }
+  }
+
+  // Tia huong muc tieu FTG (cyan)
+  const ta = st.yaw + (st.target_deg || 0) * Math.PI / 180;
+  ctx.strokeStyle = '#06b6d4'; ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(mx(st.x), my(st.y));
+  ctx.lineTo(mx(st.x + 0.9 * Math.cos(ta)), my(st.y + 0.9 * Math.sin(ta)));
+  ctx.stroke();
+
+  // Than xe OBB
+  if (st.obb && st.obb.length === 4) {
+    ctx.fillStyle = st.in_collision ? 'rgba(239,68,68,0.85)' : 'rgba(56,189,248,0.85)';
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2;
+    ctx.beginPath();
+    st.obb.forEach(([x, y], i) => i ? ctx.lineTo(mx(x), my(y)) : ctx.moveTo(mx(x), my(y)));
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    // Mui ten huong mui xe
+    ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(mx(st.x), my(st.y));
+    ctx.lineTo(mx(st.x + 0.16 * Math.cos(st.yaw)), my(st.y + 0.16 * Math.sin(st.yaw)));
+    ctx.stroke();
+  }
+  const branchColors = {unvisited: '#facc15', exploring: '#facc15', visited: '#4ade80', blocked: '#fb7185'};
+  for (const j of st.junctions || []) {
+    for (const b of j.branches) {
+      const dx = Math.cos(b.yaw), dy = Math.sin(b.yaw);
+      const tipX = mx(j.x + 0.19 * dx), tipY = my(j.y + 0.19 * dy);
+      ctx.strokeStyle = branchColors[b.state];
+      ctx.lineWidth = 3;
+      ctx.setLineDash(b.state === 'exploring' ? [4, 3] : []);
+      ctx.beginPath();
+      ctx.moveTo(mx(j.x + 0.045 * dx), my(j.y + 0.045 * dy));
+      ctx.lineTo(tipX, tipY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      if (b.state === 'blocked') {
+        ctx.beginPath();
+        ctx.moveTo(tipX - 4 * dy, tipY - 4 * dx);
+        ctx.lineTo(tipX + 4 * dy, tipY + 4 * dx);
+        ctx.stroke();
+      }
+    }
+    const x = mx(j.x), y = my(j.y);
+    ctx.fillStyle = '#0f172a';
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(x, y, j.id === st.current_junction_id ? 6 : 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = 'bold 12px sans-serif';
+    ctx.fillText('J' + j.id, x + 6, y - 7);
+  }
+
+  for (const a of st.anchors || []) {
+    const x = mx(a.x), y = my(a.y);
+    const active = st.checkpoint && st.checkpoint.id === a.id;
+    const state = active && st.checkpoint.state;
+    if (active) {
+      const nx = -Math.sin(a.yaw) * st.checkpoint_half_width_m;
+      const ny = Math.cos(a.yaw) * st.checkpoint_half_width_m;
+      ctx.strokeStyle = state === 'arrived' || state === 'crossed' ? '#4ade80' : '#fca5a5';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.moveTo(mx(a.x - nx), my(a.y - ny));
+      ctx.lineTo(mx(a.x + nx), my(a.y + ny));
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    ctx.fillStyle = '#ef4444';
+    ctx.strokeStyle = '#fef2f2';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(x, y, active ? 6 : 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fecaca';
+    ctx.font = 'bold 12px sans-serif';
+    ctx.fillText('A' + a.id, x + 8, y - 8);
+  }
+}
+
+function drawReplayTraj(rp) {
+  const cv = document.getElementById('cv-map');
+  const [Wpx, Hpx] = resizeCanvas(cv);
+  const ctx = cv.getContext('2d');
+  ctx.clearRect(0, 0, Wpx, Hpx);
+  const pts = rp.est_traj || [];
+  let minx = -1, maxx = 1, miny = -1, maxy = 1;
+  pts.forEach(([x, y]) => { minx=Math.min(minx,x-0.6); maxx=Math.max(maxx,x+0.6); miny=Math.min(miny,y-0.6); maxy=Math.max(maxy,y+0.6); });
+  const sc = Math.min((Wpx - 40)/(maxx - minx), (Hpx - 40)/(maxy - miny));
+  const mx = x => 20 + (x - minx) * sc;
+  const my = y => Hpx - 20 - (y - miny) * sc;
+
+  ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1;
+  for (let gx = Math.floor(minx); gx <= Math.ceil(maxx); gx++) {
+    ctx.beginPath(); ctx.moveTo(mx(gx), 0); ctx.lineTo(mx(gx), Hpx); ctx.stroke();
+  }
+  for (let gy = Math.floor(miny); gy <= Math.ceil(maxy); gy++) {
+    ctx.beginPath(); ctx.moveTo(0, my(gy)); ctx.lineTo(Wpx, my(gy)); ctx.stroke();
+  }
+
+  // Ve quy dao tai tao bang LidarScanMatcher2D tu data thuc te jetracer_04
+  if (pts.length > 1) {
+    ctx.strokeStyle = '#fb923c'; ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    pts.forEach(([x, y], i) => i ? ctx.lineTo(mx(x), my(y)) : ctx.moveTo(mx(x), my(y)));
+    ctx.stroke();
+  }
+  const [ex, ey, eyaw] = rp.est_pose || [0,0,0];
+  const rRaw = rp.ranges_180 || [], vRaw = rp.valid_180 || [], rRec = rp.recon_180 || [], mRec = rp.recon_mask || [];
+  for (let i = 0; i < rRec.length; i++) {
+    const a = eyaw + (-180 + i * 2) * Math.PI / 180;
+    if (vRaw[i]) {
+      ctx.fillStyle = '#22c55e';
+      ctx.fillRect(mx(ex + rRaw[i]*Math.cos(a)) - 1.8, my(ey + rRaw[i]*Math.sin(a)) - 1.8, 3.6, 3.6);
+    } else if (mRec[i] === 2) {
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(mx(ex + rRec[i]*Math.cos(a)) - 1.4, my(ey + rRec[i]*Math.sin(a)) - 1.4, 2.8, 2.8);
+    }
+  }
+  ctx.fillStyle = '#38bdf8';
+  ctx.beginPath(); ctx.arc(mx(ex), my(ey), 6, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#cbd5e1'; ctx.font = '13px Segoe UI';
+  ctx.fillText('Quy dao Scan-Match tu du lieu that: ' + rp.session, 14, 22);
+}
+
+function drawEgoRadar(rRaw, vRaw, rRec, mRec, targetDeg, humanSteer) {
+  const cv = document.getElementById('cv-radar');
+  const [Wpx, Hpx] = resizeCanvas(cv);
+  const ctx = cv.getContext('2d');
+  ctx.clearRect(0, 0, Wpx, Hpx);
+  const cx = Wpx * 0.5, cy = Hpx * 0.54;
+  const maxR = 2.6;
+  const sc = Math.min(Wpx, Hpx) * 0.43 / maxR;
+
+  // Vong tron cu ly 0.5m .. 2.5m
+  for (let d = 0.5; d <= 2.5; d += 0.5) {
+    ctx.strokeStyle = d === 0.5 ? 'rgba(245,158,11,0.45)' : 'rgba(148,163,184,0.22)';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(cx, cy, d * sc, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#64748b'; ctx.font = '10px sans-serif';
+    ctx.fillText(d.toFixed(1)+'m', cx + 3, cy - d * sc + 10);
+  }
+  // Vong nguong lui 0.24m
+  ctx.strokeStyle = 'rgba(239,68,68,0.6)';
+  ctx.beginPath(); ctx.arc(cx, cy, 0.24 * sc, 0, Math.PI * 2); ctx.stroke();
+
+  // Ve duong tai tao (cam) & diem that (xanh la)
+  if (rRec && rRec.length) {
+    for (let i = 0; i < rRec.length; i++) {
+      const a = (-180 + i * 2) * Math.PI / 180; // 0 = UP, +90 = LEFT
+      const r = Math.min(maxR, vRaw[i] ? rRaw[i] : rRec[i]);
+      const px = cx - r * Math.sin(a) * sc;
+      const py = cy - r * Math.cos(a) * sc;
+      if (vRaw[i]) {
+        ctx.fillStyle = rRaw[i] < 0.35 ? '#ef4444' : (rRaw[i] < 0.75 ? '#facc15' : '#22c55e');
+        ctx.fillRect(px - 2, py - 2, 4, 4);
+      } else if (mRec[i] === 2) {
+        ctx.fillStyle = 'rgba(245,158,11,0.75)';
+        ctx.fillRect(px - 1.5, py - 1.5, 3, 3);
+      }
+    }
+  }
+
+  // Mui ten huong FTG (cyan)
+  const ta = (targetDeg || 0) * Math.PI / 180;
+  ctx.strokeStyle = '#06b6d4'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(cx, cy);
+  ctx.lineTo(cx - Math.sin(ta) * 0.9 * sc, cy - Math.cos(ta) * 0.9 * sc); ctx.stroke();
+
+  // Neu co humanSteer (che do Replay): ve mui ten hong cua nguoi lai that
+  if (humanSteer !== undefined && humanSteer !== null) {
+    const ha = -humanSteer * 45 * Math.PI / 180;
+    ctx.strokeStyle = '#f472b6'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(cx, cy);
+    ctx.lineTo(cx - Math.sin(ha) * 0.65 * sc, cy - Math.cos(ha) * 0.65 * sc); ctx.stroke();
+  }
+
+  // Hinh xe o tam
+  ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 2;
+  ctx.strokeRect(cx - 0.08 * sc, cy - 0.125 * sc, 0.16 * sc, 0.25 * sc);
+}
+
+function updateUI(data) {
+  document.getElementById('btn-run').textContent = data.running ? 'Tam Dung' : 'Tiep Tuc';
+  const cpBadge = document.getElementById('badge-checkpoint');
+  cpBadge.className = 'badge hidden';
+  if (data.mode === 'replay' && data.replay) {
+    const rp = data.replay;
+    document.getElementById('badge-mode').textContent = 'REPLAY DATA THAT';
+    document.getElementById('badge-loop').textContent = rp.nav_mode;
+    document.getElementById('badge-loop').className = 'badge';
+    document.getElementById('lbl-scenario').textContent = rp.session;
+    document.getElementById('v-frame').textContent = `${rp.frame} / ${rp.total_frames}`;
+    const rng = document.getElementById('rng-frame');
+    rng.max = Math.max(1, rp.total_frames - 1); rng.value = rp.frame;
+    document.getElementById('replay-cmp').innerHTML =
+      `<b>Human WASD (hong):</b> steer=<b>${rp.human_steer.toFixed(2)}</b>, thr=<b>${rp.human_throttle.toFixed(2)}</b><br>` +
+      `<b>FTG v2 (cyan):</b> steer=<b>${rp.nav_steer.toFixed(2)}</b>, thr=<b>${rp.nav_throttle.toFixed(2)}</b> (tgt=${rp.target_deg} deg)`;
+    const st = rp.stats || {};
+    document.getElementById('m-flr').textContent = `${(st.min_front_m||0).toFixed(2)} / ${(st.min_left_m||0).toFixed(2)} / ${(st.min_right_m||0).toFixed(2)}`;
+    document.getElementById('m-cmd').textContent = `${rp.nav_steer.toFixed(2)} / ${rp.nav_throttle.toFixed(2)}`;
+    document.getElementById('m-cl').textContent = 'REAL';
+    document.getElementById('m-col').textContent = rp.tag;
+    document.getElementById('m-dist').textContent = `Est ${rp.est_travel_m.toFixed(1)}m`;
+    document.getElementById('m-prog').textContent = `${rp.sim_t.toFixed(1)}s`;
+    drawReplayTraj(rp);
+    drawEgoRadar(rp.ranges_180, rp.valid_180, rp.recon_180, rp.recon_mask, rp.target_deg, rp.human_steer);
+    renderLog(rp.event_log || []);
+    return;
+  }
+
+  const s = data.sim;
+  if (!s) return;
+  const cp = s.checkpoint;
+  if (cp && data.mode === 'auto') {
+    const [label, tone] = {
+      returning: ['Đang lùi về', 'warn'],
+      arrived: ['Đã tới', 'ok'],
+      crossed: ['Đã cắt vạch', 'ok'],
+      blocked: ['Dừng khi đang về', 'err']
+    }[cp.state];
+    cpBadge.className = 'badge ' + tone;
+    cpBadge.textContent = label + ' A' + cp.id + ' · dọc ' +
+      cp.along_m.toFixed(2) + ' m · ngang ' + cp.lateral_m.toFixed(2) + ' m';
+  }
+  document.getElementById('badge-mode').textContent = data.mode === 'manual' ? 'MANUAL WASD' : s.nav_mode;
+  const lp = document.getElementById('badge-loop');
+  if (s.loop_completed) { lp.textContent = 'HOAN THANH VONG!'; lp.className = 'badge ok'; }
+  else if (s.collision_count > 0) { lp.textContent = 'VA CHAM (' + s.collision_count + ')'; lp.className = 'badge err'; }
+  else { lp.textContent = s.odom_source.toUpperCase() + ' | ' + Math.round(s.wp_progress * 100) + '%'; lp.className = 'badge warn'; }
+
+  document.getElementById('lbl-scenario').textContent = `${s.scenario} (seed=${s.seed})`;
+  document.getElementById('lbl-infer').textContent = `${s.infer_ms.toFixed(2)} ms`;
+  const st = s.stats || {};
+  document.getElementById('m-flr').textContent = `${(st.min_front_m||0).toFixed(2)} / ${(st.min_left_m||0).toFixed(2)} / ${(st.min_right_m||0).toFixed(2)}`;
+  document.getElementById('m-cmd').textContent = `${s.cmd_steer.toFixed(2)} / ${s.cmd_throttle.toFixed(2)}`;
+  document.getElementById('m-cl').textContent = `${s.min_clearance_m.toFixed(3)}m`;
+  document.getElementById('m-col').textContent = String(s.collision_count);
+  document.getElementById('m-dist').textContent = `${s.travel_dist_m.toFixed(1)} / ${s.nav_travel_m.toFixed(1)}m`;
+  document.getElementById('m-prog').textContent = `${Math.round(s.wp_progress*100)}% | ${s.sim_t.toFixed(1)}s`;
+
+  drawTrackAndCar(s);
+  drawEgoRadar(s.ranges_180, s.valid_180, s.recon_180, s.recon_mask, s.target_deg, null);
+  renderLog(s.event_log || []);
+}
+
+function renderLog(items) {
+  const box = document.getElementById('log-box');
+  box.innerHTML = items.map(e => `<div>[${Number(e.t).toFixed(1)}s] ${e.msg}</div>`).join('');
+  box.scrollTop = box.scrollHeight;
+}
+
+async function poll() {
+  try {
+    const r = await fetch('/api/state');
+    updateUI(await r.json());
+  } catch (e) {}
+  setTimeout(poll, 65);
+}
+
+async function boot() {
+  INIT = await (await fetch('/api/init')).json();
+  TRACK = INIT.track;
+  const selPol = document.getElementById('sel-policy');
+  (INIT.policies || []).forEach(pol => {
+    const opt = document.createElement('option'); opt.value = pol.path; opt.textContent = pol.name;
+    if (pol.path === INIT.policy_path) opt.selected = true;
+    selPol.appendChild(opt);
+  });
+  const selSc = document.getElementById('sel-scenario');
+  INIT.scenarios.forEach(sc => {
+    const opt = document.createElement('option');
+    opt.value = sc;
+    opt.textContent = sc === 'a2_left_deadend' ? 'A2 · Rẽ trái vào ngõ cụt' : sc;
+    if (sc === INIT.scenario) opt.selected = true;
+    selSc.appendChild(opt);
+  });
+  const selSess = document.getElementById('sel-session');
+  INIT.sessions.forEach(s => {
+    const opt = document.createElement('option'); opt.value = s.name;
+    opt.textContent = `${s.name} (${s.n_samples}f)`;
+    selSess.appendChild(opt);
+  });
+  buildSliders(INIT.params || {});
+  bindKeys();
+  poll();
+}
+boot();
+</script>
+</body>
+</html>

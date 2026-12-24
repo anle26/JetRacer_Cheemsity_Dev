@@ -1,0 +1,98 @@
+# Python cache, test va build artifacts
+__pycache__/
+*.py[cod]
+*.pyd
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+build/
+dist/
+*.egg-info/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Cau hinh cong cu AI cuc bo - khong thuoc san pham cua doi
+.claude/
+
+# Log chay va bao cao sinh ra - KHONG commit, nhung PHAI luu tru rieng:
+# The le muc 9.1 cho BTC quyen doi log de xac minh, va moi con so trong paper
+# phai truy nguoc duoc ve mot file log cu the.
+logs/
+reports/
+outputs/
+runs/
+artifacts/
+wandb/
+*.log
+
+# Du lieu va model (dung LFS hoac luu ngoai repo)
+# `data/` chi khop THU MUC. File nen nhu data.zip van lot qua -> phai bat rieng.
+# GitHub tu choi file > 100 MB o phia server, va luc do commit da tao roi nen
+# phai sua lai lich su chu khong chi them dong vao day.
+*.zip
+*.tar
+*.tar.gz
+*.7z
+data/
+datasets/
+models/*
+weights/
+checkpoints/
+*.mp4
+*.avi
+*.mov
+*.mkv
+*.webm
+*.pt
+*.pth
+*.ckpt
+*.engine
+*.plan
+*.onnx
+
+# NGOAI LE: artifact deploy. File .onnx trong models/ chi 1-2 MB va la thu THAT
+# SU chay tren xe - phai truy nguoc duoc ve dung commit, va de Jetson lay bang
+# `git pull` thay vi scp. Dong phu dinh phai nam SAU `*.onnx` o tren thi moi
+# thang (gitignore lay quy tac khop CUOI CUNG).
+!models/*.onnx
+# Engine FP16 pre-built cho Jetson Nano (JetPack 4.5.1 / TRT 7.1.3, ~870 KB)
+# de pull sang xe Nano khac chay ngay 0 giay cho. Neu khac ban TRT, lane_cnn.py
+# tu dong build lai tu file .onnx di kem.
+!models/lane_road_only_fast.engine
+!models/lane_road_only_resse.engine
+*.tflite
+*.torchscript
+
+# Moi truong ao, bien moi truong va IDE
+.venv/
+.venv_cuda/
+venv/
+.env
+.env.*
+!.env.example
+.vscode/
+.idea/
+
+# File tam cua he dieu han/cong cu
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.tmp
+*.temp
+*.swp
+*~
+
+# Pipeline train tren PC - KHONG day len Jetson (dataset, checkpoint, notebook train)
+training/
+
+# Tai lieu, the le, de bai - chi luu cuc bo tren PC, KHONG push/pull len Jetson
+docs/
+*.pdf
+*.doc
+*.docx
+*.ppt
+*.pptx

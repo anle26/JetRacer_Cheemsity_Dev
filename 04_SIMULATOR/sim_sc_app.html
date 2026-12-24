@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>JetRacer FA2026 — Smart City Dual-Model Simulator (Lane + YOLO SEE)</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel2: #162033;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --purple: #a78bfa;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 13px;
+    }
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 16px; background: #0b1220; border-bottom: 1px solid var(--border);
+      gap: 10px; flex-wrap: wrap;
+    }
+    header h1 {
+      margin: 0; font-size: 15px; font-weight: 700;
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    }
+    .pill {
+      font-size: 11px; padding: 2px 8px; border-radius: 999px; font-weight: 600;
+      background: #1e3a5f; color: #7dd3fc; border: 1px solid #0284c7;
+    }
+    .pill.ok { background: #052e16; color: #86efac; border-color: #16a34a; }
+    .pill.warn { background: #451a03; color: #fcd34d; border-color: #d97706; }
+    .pill.err { background: #450a0a; color: #fca5a5; border-color: #dc2626; }
+    .pill.purple { background: #2e1065; color: #ddd6fe; border-color: #7c3aed; }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(520px, 1.15fr) minmax(440px, 1fr);
+      gap: 12px; padding: 12px; max-width: 1740px; margin: 0 auto;
+    }
+    @media (max-width: 1120px) { .layout { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px 12px; margin-bottom: 10px;
+    }
+    .card-title {
+      display: flex; justify-content: space-between; align-items: center;
+      font-weight: 700; font-size: 13px; margin-bottom: 8px; gap: 8px; flex-wrap: wrap;
+    }
+    .map-wrap {
+      position: relative; background: #0b1220; border: 1px solid var(--border);
+      border-radius: 8px; overflow: hidden;
+    }
+    #mapCanvas { display: block; width: 100%; height: auto; cursor: crosshair; }
+    .hint {
+      display: flex; justify-content: space-between; align-items: center;
+      flex-wrap: wrap; gap: 8px; margin-top: 6px; font-size: 11px; color: var(--muted);
+    }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: center; }
+    button {
+      background: #273449; color: #f1f5f9; border: 1px solid #475569;
+      border-radius: 6px; padding: 6px 11px; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    button:hover { filter: brightness(1.12); }
+    button.small { padding: 4px 8px; font-size: 11px; }
+    button.primary { background: #0284c7; border-color: #38bdf8; }
+    button.success { background: #15803d; border-color: #22c55e; }
+    button.danger { background: #b91c1c; border-color: #ef4444; }
+    button.amber { background: #b45309; border-color: #f59e0b; }
+    button.active-toggle { background: #7c3aed; border-color: #a78bfa; }
+
+    #panelImg {
+      display: block; width: 100%; border-radius: 6px;
+      border: 1px solid var(--border); background: #000;
+    }
+    .metrics-grid {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
+    }
+    .metric {
+      background: var(--panel2); border: 1px solid var(--border);
+      border-radius: 7px; padding: 6px 8px;
+    }
+    .metric .k { font-size: 10px; color: var(--muted); text-transform: uppercase; }
+    .metric .v { font-size: 14px; font-weight: 700; font-family: ui-monospace, Consolas, monospace; margin-top: 2px; }
+    .v.ok { color: var(--green); }
+    .v.warn { color: var(--amber); }
+    .v.err { color: var(--red); }
+
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+    label.field {
+      display: flex; flex-direction: column; gap: 4px;
+      font-size: 11px; color: var(--muted); font-weight: 600;
+    }
+    select {
+      background: var(--panel2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 6px; padding: 6px 8px; font-size: 12px;
+    }
+    .sliders {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; margin-top: 8px;
+    }
+    .slider-item { display: flex; flex-direction: column; gap: 2px; }
+    .slider-head { display: flex; justify-content: space-between; font-size: 11px; color: #cbd5e1; }
+    .slider-head .val { font-family: ui-monospace, Consolas, monospace; color: var(--accent); font-weight: 700; }
+    input[type="range"] { width: 100%; accent-color: var(--accent); margin: 0; }
+    .checks { display: flex; gap: 10px; align-items: center; font-size: 11px; color: #cbd5e1; }
+    .checks input { accent-color: var(--accent); }
+    .event-log {
+      background: #0b1220; border: 1px solid var(--border); border-radius: 6px;
+      padding: 6px 8px; max-height: 145px; overflow-y: auto;
+      font-family: ui-monospace, Consolas, monospace; font-size: 11px; line-height: 1.5;
+    }
+    .ev-row { display: flex; gap: 8px; border-bottom: 1px solid rgba(51,65,85,0.4); padding: 2px 0; }
+    .ev-t { color: var(--accent); min-width: 46px; }
+    .ev-m { color: #e2e8f0; }
+    .det-badges { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; min-height: 22px; }
+  </style>
+</head>
+<body>
+<header>
+  <h1>
+    🚗 JetRacer FA2026 — Smart City Dual-Model Simulator
+    <span class="pill ok" id="hdrMode">LANE_FOLLOW</span>
+    <span class="pill purple" id="hdrLatch">LATCH: NONE</span>
+    <span class="pill" id="hdrObeyed">Biển đã tuân thủ: 0</span>
+  </h1>
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+    <span class="pill" id="hdrLatency">Lane -- ms | YOLO -- ms</span>
+    <span class="pill ok" id="hdrProg">Tiến độ: 0%</span>
+  </div>
+</header>
+
+<div class="layout">
+  <!-- LEFT COLUMN: MAP + CONTROLS + TELEMETRY + EVENT LOG -->
+  <div>
+    <div class="card">
+      <div class="card-title">
+        <span>🗺️ Sa bàn Smart City (Sa_ban_SC.jpg) — Kết hợp Model 1 (Bám đường) + Model 2 (Biển báo SEE)</span>
+        <div class="checks">
+          <label><input type="checkbox" id="chkFov" checked> FOV/BEV</label>
+          <label><input type="checkbox" id="chkTrail" checked> Vệt chạy</label>
+          <label><input type="checkbox" id="chkSigns" checked> Biển báo</label>
+        </div>
+      </div>
+
+      <div class="map-wrap">
+        <canvas id="mapCanvas" width="1024" height="576"></canvas>
+      </div>
+
+      <div class="hint">
+        <span id="mapHint">💡 Kéo chuột trên sa bàn để đặt xe & hướng mũi. Dùng W/A/S/D để lái tay thử góc nhìn.</span>
+        <span>🟢 Trong đường · 🟡 Chạm biên · 🔴 Ra ngoài</span>
+      </div>
+
+      <div class="btn-row">
+        <button class="success" id="btnPlay">▶ Chạy mô phỏng (Space)</button>
+        <button id="btnStep">⏭ +1 bước</button>
+        <button class="amber" id="btnReset">🔄 Reset START</button>
+        <button class="primary" id="btnBench">⚡ Chạy nhanh toàn tuyến</button>
+        <select id="selSimSpeed" style="width:auto;padding:5px 8px;">
+          <option value="1">Tốc độ 1×</option>
+          <option value="2" selected>Tốc độ 2×</option>
+          <option value="4">Tốc độ 4×</option>
+        </select>
+      </div>
+
+      <div class="btn-row" style="border-top:1px solid var(--border);padding-top:8px;">
+        <button class="small active-toggle" id="btnToolCar">🚗 Kéo đặt xe</button>
+        <button class="small" id="btnToolSign">🪧 Đặt/Xóa biển:</button>
+        <select id="selSignType" style="width:auto;padding:4px 7px;font-size:11px;">
+          <option value="2">↰ Rẽ trái (turn_left)</option>
+          <option value="3">↱ Rẽ phải (turn_right)</option>
+          <option value="4">↑ Đi thẳng (go_straight)</option>
+          <option value="5">⛔ Cấm ngược chiều (no_entry)</option>
+        </select>
+        <span style="flex:1"></span>
+        <button class="small" id="btnPresetDataset">📍 Kịch bản Dataset (7 biển)</button>
+        <button class="small" id="btnPresetLoop">🔁 Vòng ngoài</button>
+        <button class="small danger" id="btnClearSigns">🗑️ Xóa biển</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>📊 Thông số vận hành & Nhận diện trực tiếp</span>
+        <span style="font-size:11px;color:var(--muted)" id="lblSimStatus">Sẵn sàng</span>
+      </div>
+      <div class="metrics-grid">
+        <div class="metric"><div class="k">Tiến độ tuyến</div><div class="v ok" id="mProg">0%</div></div>
+        <div class="metric"><div class="k">Thời gian chạy</div><div class="v" id="mTime">0.0s</div></div>
+        <div class="metric"><div class="k">Road IoU (Ch0)</div><div class="v ok" id="mIou">0.00</div></div>
+        <div class="metric"><div class="k">Lệch / Ra biên</div><div class="v ok" id="mOff">0.0%</div></div>
+        <div class="metric"><div class="k">Lái / Servo</div><div class="v" id="mSteer">0.00</div></div>
+        <div class="metric"><div class="k">Ga (Throttle)</div><div class="v" id="mThr">0.00</div></div>
+        <div class="metric"><div class="k">Lane ONNX</div><div class="v" id="mLaneMs">-- ms</div></div>
+        <div class="metric"><div class="k">YOLO SEE ONNX</div><div class="v" id="mYoloMs">-- ms</div></div>
+      </div>
+      <div class="det-badges" id="detBadges"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>📝 Nhật ký Dual-Model FSM (Biển báo đã nhận & hành vi thực thi)</span>
+      </div>
+      <div class="event-log" id="eventLog"><div class="ev-row"><span class="ev-t">0.00s</span><span class="ev-m">Khởi động Smart City Dual-Model Simulator...</span></div></div>
+    </div>
+  </div>
+
+  <!-- RIGHT COLUMN: 2x2 LIVE PANEL + MODEL SELECTORS + TUNING SLIDERS -->
+  <div>
+    <div class="card">
+      <div class="card-title">
+        <span>🎥 Mắt nhìn Camera 3D + Model 1 (LaneNetTiny) + Model 2 (YOLO SEE)</span>
+        <span style="font-size:11px;color:var(--muted)">320×240 Realtime ONNX</span>
+      </div>
+      <img id="panelImg" alt="Dual-Model Vision Panel" />
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>🧠 Chọn 2 Model ONNX chạy song song & Tinh chỉnh</span></div>
+      <div class="form-row">
+        <label class="field">
+          Model 1 — Bám mặt đường (Speed_Track/models)
+          <select id="selLaneModel"></select>
+        </label>
+        <label class="field">
+          Model 2 — Biển báo SEE (01_SEE/models)
+          <select id="selSeeModel"></select>
+        </label>
+      </div>
+
+      <div class="sliders">
+        <div class="slider-item">
+          <div class="slider-head"><span>Tốc độ đường thẳng</span><span class="val" id="v_v_straight">0.30</span></div>
+          <input type="range" data-key="v_straight" min="0.14" max="0.50" step="0.02" value="0.30" />
+        </div>
+        <div class="slider-item">
+          <div class="slider-head"><span>Tốc độ vào cua / giao lộ</span><span class="val" id="v_v_corner">0.14</span></div>
+          <input type="range" data-key="v_corner" min="0.08" max="0.28" step="0.01" value="0.14" />
+        </div>
+        <div class="slider-item">
+          <div class="slider-head"><span>Chu kỳ chạy YOLO (1/N frame)</span><span class="val" id="v_yolo_stride">3</span></div>
+          <input type="range" data-key="yolo_stride" min="1" max="6" step="1" value="3" />
+        </div>
+        <div class="slider-item">
+          <div class="slider-head"><span>Ngưỡng tự tin YOLO (Conf)</span><span class="val" id="v_yolo_conf">0.42</span></div>
+          <input type="range" data-key="yolo_conf" min="0.20" max="0.80" step="0.02" value="0.42" />
+        </div>
+        <div class="slider-item">
+          <div class="slider-head"><span>Chiều cao khóa biển (px)</span><span class="val" id="v_sign_latch_h">16</span></div>
+          <input type="range" data-key="sign_latch_h" min="10" max="32" step="1" value="16" />
+        </div>
+        <div class="slider-item">
+          <div class="slider-head"><span>Chiều cao thực thi rẽ (px)</span><span class="val" id="v_sign_exec_h">32</span></div>
+          <input type="range" data-key="sign_exec_h" min="18" max="50" step="1" value="32" />
+        </div>
+        <div class="slider-item">
+          <div class="slider-head"><span>Góc rẽ mục tiêu (°)</span><span class="val" id="v_turn_target_deg">88</span></div>
+          <input type="range" data-key="turn_target_deg" min="65" max="95" step="1" value="88" />
+        </div>
+        <div class="slider-item">
+          <div class="slider-head"><span>Biên độ lái khi rẽ</span><span class="val" id="v_turn_steer_mag">0.94</span></div>
+          <input type="range" data-key="turn_steer_mag" min="0.45" max="1.00" step="0.02" value="0.94" />
+        </div>
+        <div class="slider-item">
+          <div class="slider-head"><span>Giả lập chói đèn (Glare)</span><span class="val" id="v_glare">0.00</span></div>
+          <input type="range" data-key="glare" min="0.0" max="1.0" step="0.05" value="0.0" />
+        </div>
+        <div class="slider-item">
+          <div class="slider-head"><span>Giả lập bóng tối (Shadow)</span><span class="val" id="v_shadow">0.00</span></div>
+          <input type="range" data-key="shadow" min="0.0" max="1.0" step="0.05" value="0.0" />
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById("mapCanvas");
+  const ctx = canvas.getContext("2d");
+  const panelImg = document.getElementById("panelImg");
+  const mapImg = new Image();
+
+  const SIGN_STYLE = {
+    2: { color: "#3b82f6", sym: "↰", name: "turn_left" },
+    3: { color: "#06b6d4", sym: "↱", name: "turn_right" },
+    4: { color: "#22c55e", sym: "↑", name: "go_straight" },
+    5: { color: "#ef4444", sym: "⛔", name: "no_entry" },
+  };
+
+  let running = false;
+  let busy = false;
+  let state = null;
+  let trail = [];
+  let signs = [];
+  let checkpoints = [];
+  let scenario = "dataset_route";
+  let mapTool = "car"; // car | sign
+  let dragStart = null;
+  let dragCur = null;
+  const keys = {};
+
+  async function apiGet(url) {
+    const r = await fetch(url);
+    return r.json();
+  }
+  async function apiPost(url, body) {
+    const r = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body || {}),
+    });
+    return r.json();
+  }
+
+  function applyState(st, replaceTrail = false, explicitTrail = null) {
+    if (!st) return;
+    state = st;
+    if (st.signs) signs = st.signs;
+    if (replaceTrail) {
+      trail = Array.isArray(explicitTrail) ? explicitTrail.slice() : (Array.isArray(st.full_trail) ? st.full_trail.slice() : []);
+    } else if (st.trail_tail) {
+      trail.push(st.trail_tail);
+      if (trail.length > 4000) trail = trail.slice(-4000);
+    }
+    if (st.panel) panelImg.src = st.panel;
+    updateTelemetry(st);
+    drawMap();
+  }
+
+  function updateTelemetry(st) {
+    const t = st.telemetry;
+    if (!t) return;
+    document.getElementById("hdrMode").textContent = t.mode;
+    document.getElementById("hdrMode").className = "pill " + (t.mode.includes("TURN") ? "warn" : "ok");
+    document.getElementById("hdrLatch").textContent = "LATCH: " + (t.latched_sign || "NONE");
+    document.getElementById("hdrObeyed").textContent = `Biển đã tuân thủ: ${(t.signs_obeyed || []).length}`;
+    document.getElementById("hdrLatency").textContent = `Lane ${t.lane_ms}ms | YOLO ${t.yolo_ms}ms`;
+    document.getElementById("hdrProg").textContent = `Tiến độ: ${t.progress_pct}%`;
+
+    document.getElementById("mProg").textContent = `${t.progress_pct}%` + (t.finished ? " ✓" : "");
+    document.getElementById("mTime").textContent = `${t.sim_time.toFixed(1)}s`;
+    document.getElementById("mIou").textContent = t.road_iou.toFixed(2);
+    const offEl = document.getElementById("mOff");
+    offEl.textContent = `${t.off_road_pct.toFixed(1)}%`;
+    offEl.className = "v " + (t.off_road_pct < 5 ? "ok" : (t.off_road_pct < 15 ? "warn" : "err"));
+    document.getElementById("mSteer").textContent = `${t.steer >= 0 ? "+" : ""}${t.steer.toFixed(2)}`;
+    document.getElementById("mThr").textContent = t.throttle.toFixed(2);
+    document.getElementById("mLaneMs").textContent = `${t.lane_ms} ms`;
+    document.getElementById("mYoloMs").textContent = `${t.yolo_ms} ms`;
+
+    document.getElementById("lblSimStatus").textContent = t.finished
+      ? `🎉 Hoàn thành tuyến trong ${t.finish_time}s!`
+      : (t.out_of_bounds ? "⚠️ Xe ra ngoài biên sa bàn" : (running ? "Đang chạy tự hành..." : "Tạm dừng"));
+
+    // Active YOLO detection badges
+    const badges = document.getElementById("detBadges");
+    const dets = st.detections || [];
+    if (!dets.length) {
+      badges.innerHTML = '<span style="font-size:11px;color:#64748b;">YOLO SEE: chưa thấy biển báo trong khung hình</span>';
+    } else {
+      badges.innerHTML = dets.map(d => {
+        const stInfo = SIGN_STYLE[d.class_id] || { color: "#38bdf8", sym: "•" };
+        return `<span class="pill" style="background:${stInfo.color}22;border-color:${stInfo.color};color:#fff;">${stInfo.sym} ${d.class_name} (${(d.conf * 100).toFixed(0)}%, h=${Math.round(d.h)}px)</span>`;
+      }).join("");
+    }
+
+    // Event log
+    const logEl = document.getElementById("eventLog");
+    const evs = t.event_log || [];
+    if (evs.length) {
+      logEl.innerHTML = evs.slice().reverse().map(e =>
+        `<div class="ev-row"><span class="ev-t">${e.t.toFixed(2)}s</span><span class="ev-m">${e.msg}</span></div>`
+      ).join("");
+    }
+
+    if (t.finished || t.out_of_bounds) {
+      setRunning(false);
+    }
+  }
+
+  function drawMap() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (mapImg.complete && mapImg.naturalWidth > 0) {
+      ctx.drawImage(mapImg, 0, 0, canvas.width, canvas.height);
+    }
+
+    // START / FINISH markers for dataset route
+    if (scenario === "dataset_route") {
+      ctx.save();
+      ctx.strokeStyle = "#facc15";
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(906, 485, 11, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = "#facc15";
+      ctx.font = "bold 11px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("START", 906, 510);
+
+      ctx.strokeStyle = "#22c55e";
+      ctx.beginPath(); ctx.arc(125, 470, 11, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = "#22c55e";
+      ctx.fillText("FINISH", 125, 496);
+      ctx.restore();
+    }
+
+    // Trail
+    if (document.getElementById("chkTrail").checked && trail.length > 1) {
+      const cols = ["#22c55e", "#f59e0b", "#ef4444"];
+      ctx.lineWidth = 4;
+      ctx.lineCap = "round";
+      for (let i = 1; i < trail.length; i++) {
+        ctx.strokeStyle = cols[trail[i][2]] || "#22c55e";
+        ctx.beginPath();
+        ctx.moveTo(trail[i - 1][0], trail[i - 1][1]);
+        ctx.lineTo(trail[i][0], trail[i][1]);
+        ctx.stroke();
+      }
+    }
+
+    // FOV & BEV polygons
+    if (state && document.getElementById("chkFov").checked) {
+      if (state.fov_poly && state.fov_poly.length === 4) {
+        ctx.save();
+        ctx.fillStyle = "rgba(250, 204, 21, 0.10)";
+        ctx.strokeStyle = "rgba(250, 204, 21, 0.70)";
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        state.fov_poly.forEach((p, idx) => idx === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1]));
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.restore();
+      }
+      if (state.bev_poly && state.bev_poly.length === 4) {
+        ctx.save();
+        ctx.fillStyle = "rgba(56, 189, 248, 0.14)";
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.85)";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        state.bev_poly.forEach((p, idx) => idx === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1]));
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.restore();
+      }
+      if (state.target_map) {
+        ctx.fillStyle = "#e879f9";
+        ctx.beginPath();
+        ctx.arc(state.target_map[0], state.target_map[1], 6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Traffic signs on map
+    if (document.getElementById("chkSigns").checked) {
+      for (const s of signs) {
+        const info = SIGN_STYLE[s.class_id] || { color: "#38bdf8", sym: "?" };
+        // Facing arrow
+        const fx = s.x + Math.cos(s.facing) * 24;
+        const fy = s.y + Math.sin(s.facing) * 24;
+        ctx.save();
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(fx, fy); ctx.stroke();
+        // Circle badge
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath(); ctx.arc(s.x, s.y, 15, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = info.color;
+        ctx.beginPath(); ctx.arc(s.x, s.y, 13, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 14px Segoe UI, sans-serif";
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(info.sym, s.x, s.y + 1);
+        ctx.restore();
+      }
+    }
+
+    // Car footprint
+    if (state && state.car) {
+      const car = state.car;
+      ctx.save();
+      ctx.translate(car.x, car.y);
+      ctx.rotate(car.theta);
+      const hl = car.length * 0.5, hw = car.width * 0.5;
+      ctx.fillStyle = car.in_red_any ? "rgba(239,68,68,0.85)" : (car.on_road_all ? "rgba(56,189,248,0.88)" : "rgba(245,158,11,0.88)");
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2;
+      ctx.fillRect(-hl, -hw, car.length, car.width);
+      ctx.strokeRect(-hl, -hw, car.length, car.width);
+      // Front heading triangle
+      ctx.fillStyle = "#facc15";
+      ctx.beginPath();
+      ctx.moveTo(hl + 4, 0); ctx.lineTo(hl - 12, -hw * 0.65); ctx.lineTo(hl - 12, hw * 0.65);
+      ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+
+    // Drag preview arrow
+    if (dragStart && dragCur) {
+      ctx.save();
+      ctx.strokeStyle = mapTool === "car" ? "#38bdf8" : "#facc15";
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(dragStart.x, dragStart.y); ctx.lineTo(dragCur.x, dragCur.y); ctx.stroke();
+      ctx.fillStyle = ctx.strokeStyle;
+      ctx.beginPath(); ctx.arc(dragStart.x, dragStart.y, 6, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function setRunning(val) {
+    running = val;
+    const btn = document.getElementById("btnPlay");
+    btn.textContent = running ? "⏸ Tạm dừng (Space)" : "▶ Chạy mô phỏng (Space)";
+    btn.className = running ? "danger" : "success";
+  }
+
+  function getManualControl() {
+    let ms = null, mt = null;
+    if (keys["KeyA"] || keys["ArrowLeft"]) ms = -0.75;
+    if (keys["KeyD"] || keys["ArrowRight"]) ms = 0.75;
+    if (keys["KeyW"] || keys["ArrowUp"]) mt = 0.28;
+    if (keys["KeyS"] || keys["ArrowDown"]) mt = -0.16;
+    return { ms, mt };
+  }
+
+  async function loopTick() {
+    if (running && !busy) {
+      busy = true;
+      try {
+        const steps = parseInt(document.getElementById("selSimSpeed").value, 10) || 2;
+        const { ms, mt } = getManualControl();
+        const st = await apiPost("/api/step", { steps, move: true, manual_steer: ms, manual_throttle: mt });
+        applyState(st);
+      } catch (e) { console.error(e); }
+      busy = false;
+    }
+    requestAnimationFrame(loopTick);
+  }
+
+  // Map pointer interaction (place car or place/toggle sign)
+  function canvasPos(e) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: (e.clientX - rect.left) * (canvas.width / rect.width),
+      y: (e.clientY - rect.top) * (canvas.height / rect.height),
+    };
+  }
+  canvas.addEventListener("mousedown", (e) => {
+    dragStart = canvasPos(e);
+    dragCur = dragStart;
+    drawMap();
+  });
+  window.addEventListener("mousemove", (e) => {
+    if (!dragStart) return;
+    dragCur = canvasPos(e);
+    drawMap();
+  });
+  window.addEventListener("mouseup", async () => {
+    if (!dragStart) return;
+    const s = dragStart, c = dragCur || dragStart;
+    dragStart = null; dragCur = null;
+    const dist = Math.hypot(c.x - s.x, c.y - s.y);
+    const angle = dist > 8 ? Math.atan2(c.y - s.y, c.x - s.x) : (state && state.car ? state.car.theta : -Math.PI / 2);
+    if (mapTool === "car") {
+      setRunning(false);
+      const res = await apiPost("/api/reset", { x: s.x, y: s.y, theta: angle });
+      applyState(res.state, true, res.full_trail);
+    } else {
+      const cid = parseInt(document.getElementById("selSignType").value, 10);
+      const res = await apiPost("/api/signs", { action: "toggle_at", x: s.x, y: s.y, class_id: cid, facing: angle });
+      signs = res.signs || signs;
+      applyState(res.state);
+    }
+  });
+
+  // Buttons & sliders
+  document.getElementById("btnPlay").onclick = () => setRunning(!running);
+  document.getElementById("btnStep").onclick = async () => {
+    setRunning(false);
+    const st = await apiPost("/api/step", { steps: 1, move: true });
+    applyState(st);
+  };
+  document.getElementById("btnReset").onclick = async () => {
+    setRunning(false);
+    const res = await apiPost("/api/reset", {});
+    applyState(res.state, true, res.full_trail);
+  };
+  document.getElementById("btnBench").onclick = async () => {
+    setRunning(false);
+    const btn = document.getElementById("btnBench");
+    btn.disabled = true;
+    document.getElementById("lblSimStatus").textContent = "⏳ Đang chạy nhanh toàn tuyến với 2 model ONNX thật...";
+    try {
+      const st = await apiPost("/api/benchmark", { max_steps: 1600 });
+      applyState(st, true, st.full_trail);
+    } finally {
+      btn.disabled = false;
+    }
+  };
+
+  document.getElementById("btnToolCar").onclick = () => {
+    mapTool = "car";
+    document.getElementById("btnToolCar").classList.add("active-toggle");
+    document.getElementById("btnToolSign").classList.remove("active-toggle");
+    document.getElementById("mapHint").textContent = "💡 Kéo chuột trên sa bàn để đặt xe & hướng mũi.";
+  };
+  document.getElementById("btnToolSign").onclick = () => {
+    mapTool = "sign";
+    document.getElementById("btnToolSign").classList.add("active-toggle");
+    document.getElementById("btnToolCar").classList.remove("active-toggle");
+    document.getElementById("mapHint").textContent = "💡 Nhấp vào biển cũ để XÓA, hoặc kéo trên sa bàn để ĐẶT biển mới hướng về phía mũi tên kéo.";
+  };
+
+  document.getElementById("btnPresetDataset").onclick = async () => {
+    setRunning(false);
+    const res = await apiPost("/api/signs", { action: "preset_dataset" });
+    scenario = res.scenario || "dataset_route";
+    signs = res.signs; applyState(res.state, true, res.full_trail);
+  };
+  document.getElementById("btnPresetLoop").onclick = async () => {
+    setRunning(false);
+    const res = await apiPost("/api/signs", { action: "preset_loop" });
+    scenario = res.scenario || "outer_loop";
+    signs = res.signs; applyState(res.state, true, res.full_trail);
+  };
+  document.getElementById("btnClearSigns").onclick = async () => {
+    setRunning(false);
+    const res = await apiPost("/api/signs", { action: "clear" });
+    signs = res.signs; applyState(res.state);
+  };
+
+  async function pushConfig() {
+    const params = {};
+    document.querySelectorAll('input[type="range"][data-key]').forEach(el => {
+      params[el.dataset.key] = parseFloat(el.value);
+    });
+    const res = await apiPost("/api/config", {
+      lane_model: document.getElementById("selLaneModel").value,
+      see_model: document.getElementById("selSeeModel").value,
+      params,
+    });
+    applyState(res.state);
+  }
+
+  document.getElementById("selLaneModel").onchange = pushConfig;
+  document.getElementById("selSeeModel").onchange = pushConfig;
+  document.querySelectorAll('input[type="range"][data-key]').forEach(el => {
+    el.oninput = () => {
+      const span = document.getElementById("v_" + el.dataset.key);
+      if (span) span.textContent = el.step.includes(".") ? parseFloat(el.value).toFixed(2) : el.value;
+    };
+    el.onchange = pushConfig;
+  });
+  ["chkFov", "chkTrail", "chkSigns"].forEach(id => {
+    document.getElementById(id).onchange = drawMap;
+  });
+
+  window.addEventListener("keydown", (e) => {
+    if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
+    keys[e.code] = true;
+    if (e.code === "Space") { e.preventDefault(); setRunning(!running); }
+  });
+  window.addEventListener("keyup", (e) => { keys[e.code] = false; });
+
+  // Init
+  async function init() {
+    mapImg.onload = drawMap;
+    mapImg.src = "/api/map.jpg";
+    const info = await apiGet("/api/info");
+    canvas.width = info.map_width;
+    canvas.height = info.map_height;
+    signs = info.signs || [];
+    checkpoints = info.checkpoints || [];
+    scenario = info.scenario || "dataset_route";
+
+    const selL = document.getElementById("selLaneModel");
+    info.lane_models.forEach(m => {
+      const opt = document.createElement("option");
+      opt.value = m.name; opt.textContent = `${m.name} (${m.size_mb} MB)`;
+      if (m.name === info.lane_model) opt.selected = true;
+      selL.appendChild(opt);
+    });
+    const selS = document.getElementById("selSeeModel");
+    info.see_models.forEach(m => {
+      const opt = document.createElement("option");
+      opt.value = m.name; opt.textContent = `${m.name} (${m.size_mb} MB)`;
+      if (m.name === info.see_model) opt.selected = true;
+      selS.appendChild(opt);
+    });
+    if (info.params) {
+      for (const [k, v] of Object.entries(info.params)) {
+        const el = document.querySelector(`input[data-key="${k}"]`);
+        const sp = document.getElementById("v_" + k);
+        if (el) el.value = v;
+        if (sp) sp.textContent = el && el.step.includes(".") ? Number(v).toFixed(2) : v;
+      }
+    }
+    applyState(info.state, true, info.full_trail);
+    requestAnimationFrame(loopTick);
+  }
+  init();
+})();
+</script>
+</body>
+</html>

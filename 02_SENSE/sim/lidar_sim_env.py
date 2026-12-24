@@ -1,0 +1,1355 @@
+# -*- coding: utf-8 -*-
+"""Bo gia lap 2D LiDAR Ackermann chuan hoa 1:1 tu du lieu that `jetracer_04` + `Sa_ban_chinh_thuc.jpg`.
+
+Chuc nang chinh:
+  1. Mo hinh hoa hinh hoc sa ban Smart City chinh thuc (2 hang x 3 cot dao, tuong ngoai 0.725m,
+     hanh lang trong 0.515m - khop do dac LiDAR that tren jetracer_04!) + ho tro nap map SLAM `.pgm/.yaml`.
+  2. Raycaster 2D vector hoa bang NumPy (~0.15 ms / 360 tia) mo phong dung RPLIDAR A1M8:
+     - Tan so quet 7.81 Hz, nhieu do khoang cach Gaussian (sigma_r ~ 0.006-0.015 m),
+     - Thua tia Poisson (~165-185 tia/vong -> ~62% valid tren 180 bin),
+     - Mat tia phan xa guong goc liec (grazing-angle specular dropout) tren tuong formex trang,
+     - Min-pooling chuan ROS REP-103 giu tron 4 chan khung sat 2 cm!
+  3. Dong hoc Ackermann hieu chuan tu 600 doan chay thang that cua `jetracer_04`
+     (v_gain_fwd=0.867 m/s, v_gain_rev=0.844 m/s, wheelbase=0.165m, max_steer=35 deg, tre ga/lai)
+     va kiem tra va cham chinh xac theo hinh chu nhat xoay OBB (0.25m x 0.16m).
+  4. Giao dien Gym-style (`reset()`, `step(action)`) + Domain Randomization san sang cho Buoc 3 (PPO/SAC/DAgger).
+"""
+
+from __future__ import print_function
+
+import glob
+import json
+import math
+import os
+import sys
+
+import numpy as np
+
+# Cho phep import truc tiep tu 02_SENSE/src hoac repo deploy JetsonRacer_SS2_SEE_SENSE_DECIDE/src
+_SIM_DIR = os.path.dirname(os.path.abspath(__file__))
+_SENSE_DIR = os.path.dirname(_SIM_DIR)
+_WORKSPACE_DIR = os.path.dirname(_SENSE_DIR)
+_DEPLOY_SRC = os.path.join(_WORKSPACE_DIR, 'JetsonRacer_SS2_SEE_SENSE_DECIDE', 'src')
+if os.path.isdir(_DEPLOY_SRC) and _DEPLOY_SRC not in sys.path:
+    sys.path.insert(0, _DEPLOY_SRC)
+
+try:
+    from smart_city.lidar_io import canonical_angles_deg, resample_scan_minpool
+except ImportError:
+    _LOCAL_SRC = os.path.join(_SENSE_DIR, 'src')
+    if _LOCAL_SRC not in sys.path:
+        sys.path.insert(0, _LOCAL_SRC)
+    from lidar_io import canonical_angles_deg, resample_scan_minpool
+
+
+# =============================================================================
+# 1. THONG SO HIEU CHUAN THUC TE TU `jetracer_04` (5,647 scans) + SA BAN CHINH THUC
+# =============================================================================
+
+DEFAULT_TRACK_DIMS = {
+    'outer_lane_m': 0.725,      # Do thuc te LiDAR p50-p75 = 0.718-0.727m
+    'inner_lane_m': 0.515,      # Do thuc te LiDAR p10-p25 = 0.506-0.516m
+    'island_h_m': 0.650,        # 172 px * 0.00379 m/px
+    'island_w_end_m': 1.320,    # ~352-360 px * 0.00379 m/px
+    'island_w_mid_m': 1.680,    # 452 px * 0.00379 m/px
+}
+
+DEFAULT_VEHICLE_SPEC = {
+    'length_m': 0.25,
+    'width_m': 0.16,
+    'wheelbase_m': 0.165,
+    'max_steer_deg': 35.0,
+    'lidar_x_offset_m': 0.0,
+    'v_gain_fwd': 0.867,        # Do thuc te tu 600 doan chay thang jetracer_04
+    'v_gain_rev': 0.844,        # Do thuc te tu 90 doan lui jetracer_04
+    'tau_v_s': 0.14,            # Do tre quan tinh dong co
+    'tau_steer_s': 0.09,        # Do tre servo lai
+}
+
+DEFAULT_SENSOR_SPEC = {
+    'hz': 7.81,                 # Do thuc te tren RPLIDAR A1M8 jetracer_04
+    'n_raw_rays': 360,
+    'n_canonical': 180,
+    'min_range_m': 0.14,
+    'max_range_m': 4.0,
+    'range_noise_std_m': 0.008, # Tinh do thuc te = 0.0056m, khi chay ~0.008m
+    'poisson_keep_prob': 0.74,  # ~62-70% bin co tia sau khi min-pool + goc liec
+    'grazing_angle_deg': 24.0,  # Goc liec < 24 deg tren tuong formex trang bi mat tia
+    'grazing_drop_max': 0.78,
+    'angle_offset_deg': 0.0,
+    'realistic_noise': True,
+}
+
+SCENARIO_NAMES = [
+    'photo_single_loop',
+    'photo_layout',
+    'clean_outer',
+    'cap1_static',
+    'cap2_multi',
+    'cap3_unseen',
+    'dead_end_trap',
+    'slalom_narrow',
+    't_junction_deep_deadend',
+    'obstacle_blocked_reroute',
+    'multi_deadend_maze',
+    'l_bend_deadend_map',
+    'random_maze_unseen',
+]
+A2_LEFT_DEADEND = 'a2_left_deadend'
+
+
+# =============================================================================
+# 2. MO HINH BAN DO 2D (DOAN TUONG + HINH TRON CHAN KHUNG SAT + OBSTACLES)
+# =============================================================================
+
+def _rect_segments(x0, y0, x1, y1):
+    return [
+        (x0, y0, x1, y0),
+        (x1, y0, x1, y1),
+        (x1, y1, x0, y1),
+        (x0, y1, x0, y0),
+    ]
+
+
+class TrackMap(object):
+    """Ban do 2D gom tap doan tuong (N, 4) va tap tru tron (M, 3) + metadata."""
+
+    def __init__(self, name, width_m, height_m, start_pose, islands=None,
+                 barriers=None, obstacles=None, circles=None, extra_segments=None,
+                 waypoints=None, description=''):
+        self.name = str(name)
+        self.width_m = float(width_m)
+        self.height_m = float(height_m)
+        self.start_pose = (float(start_pose[0]), float(start_pose[1]), float(start_pose[2]))
+        self.islands = list(islands or [])       # list of (x0, y0, x1, y1)
+        self.barriers = list(barriers or [])     # list of (x0, y0, x1, y1) blocking walls
+        self.obstacles = list(obstacles or [])   # list of (x0, y0, x1, y1) box obstacles
+        self.circles = list(circles or [])       # list of (cx, cy, r, kind)
+        self.extra_segments = list(extra_segments or [])
+        self.waypoints = list(waypoints or [])   # optional reference loop waypoints [(x, y), ...]
+        self.description = str(description)
+
+        segs = []
+        # Tuong bao ngoai hinh chu nhat (dung nhu anh that sa ban thi)
+        segs.extend(_rect_segments(0.0, 0.0, self.width_m, self.height_m))
+        for rx0, ry0, rx1, ry1 in self.islands:
+            segs.extend(_rect_segments(rx0, ry0, rx1, ry1))
+        for bx0, by0, bx1, by1 in self.barriers:
+            segs.append((float(bx0), float(by0), float(bx1), float(by1)))
+        for ox0, oy0, ox1, oy1 in self.obstacles:
+            segs.extend(_rect_segments(ox0, oy0, ox1, oy1))
+        for sx0, sy0, sx1, sy1 in self.extra_segments:
+            segs.append((float(sx0), float(sy0), float(sx1), float(sy1)))
+
+        self.segments = np.asarray(segs, dtype=np.float32) if segs else np.zeros((0, 4), dtype=np.float32)
+        if self.circles:
+            self.circles_arr = np.asarray([[c[0], c[1], c[2]] for c in self.circles], dtype=np.float32)
+        else:
+            self.circles_arr = np.zeros((0, 3), dtype=np.float32)
+
+        # Precompute vector doan tuong + AABB de raycast & kiem tra va cham nhanh
+        if len(self.segments) > 0:
+            self._s_ax = self.segments[:, 0]
+            self._s_ay = self.segments[:, 1]
+            self._s_dx = self.segments[:, 2] - self.segments[:, 0]
+            self._s_dy = self.segments[:, 3] - self.segments[:, 1]
+            s_len = np.hypot(self._s_dx, self._s_dy)
+            self._s_len = np.maximum(s_len, 1e-6)
+            self._s_tx = self._s_dx / self._s_len
+            self._s_ty = self._s_dy / self._s_len
+            self._s_xmin = np.minimum(self.segments[:, 0], self.segments[:, 2])
+            self._s_xmax = np.maximum(self.segments[:, 0], self.segments[:, 2])
+            self._s_ymin = np.minimum(self.segments[:, 1], self.segments[:, 3])
+            self._s_ymax = np.maximum(self.segments[:, 1], self.segments[:, 3])
+        else:
+            self._s_ax = self._s_ay = self._s_dx = self._s_dy = np.zeros(0, dtype=np.float32)
+            self._s_len = self._s_tx = self._s_ty = np.zeros(0, dtype=np.float32)
+            self._s_xmin = self._s_xmax = self._s_ymin = self._s_ymax = np.zeros(0, dtype=np.float32)
+
+    def to_dict(self):
+        return {
+            'name': self.name,
+            'description': self.description,
+            'width_m': round(self.width_m, 3),
+            'height_m': round(self.height_m, 3),
+            'start_pose': [round(v, 3) for v in self.start_pose],
+            'islands': [[round(v, 3) for v in r] for r in self.islands],
+            'barriers': [[round(v, 3) for v in b] for b in self.barriers],
+            'obstacles': [[round(v, 3) for v in o] for o in self.obstacles],
+            'circles': [[round(float(c[0]), 3), round(float(c[1]), 3), round(float(c[2]), 3),
+                         str(c[3]) if len(c) > 3 else 'pole'] for c in self.circles],
+            'extra_segments': [[round(v, 3) for v in s] for s in self.extra_segments],
+            'waypoints': [[round(float(w[0]), 3), round(float(w[1]), 3)] for w in self.waypoints],
+        }
+
+
+def _official_base_geometry(dims=None):
+    """Tra ve kich thuoc 6 dao va toa do cac hanh lang cua Sa ban Smart City chinh thuc."""
+    d = dict(DEFAULT_TRACK_DIMS)
+    if dims:
+        d.update(dims)
+    ol = float(d['outer_lane_m'])
+    il = float(d['inner_lane_m'])
+    ih = float(d['island_h_m'])
+    we = float(d['island_w_end_m'])
+    wm = float(d['island_w_mid_m'])
+
+    # Truc X (trai -> phai): [0..ol] | col0 | cross1 | col1 | cross2 | col2 | [..W]
+    x_c0_0 = ol
+    x_c0_1 = x_c0_0 + we
+    x_c1_0 = x_c0_1 + il
+    x_c1_1 = x_c1_0 + wm
+    x_c2_0 = x_c1_1 + il
+    x_c2_1 = x_c2_0 + we
+    W = x_c2_1 + ol
+
+    # Truc Y (duoi -> tren): [0..ol] | bot_row | mid_alley | top_row | [..H]
+    y_b0 = ol
+    y_b1 = y_b0 + ih
+    y_t0 = y_b1 + il
+    y_t1 = y_t0 + ih
+    H = y_t1 + ol
+
+    islands = [
+        (x_c0_0, y_t0, x_c0_1, y_t1),  # 0: top-left  I_00
+        (x_c1_0, y_t0, x_c1_1, y_t1),  # 1: top-mid   I_01
+        (x_c2_0, y_t0, x_c2_1, y_t1),  # 2: top-right I_02
+        (x_c0_0, y_b0, x_c0_1, y_b1),  # 3: bot-left  I_10
+        (x_c1_0, y_b0, x_c1_1, y_b1),  # 4: bot-mid   I_11
+        (x_c2_0, y_b0, x_c2_1, y_b1),  # 5: bot-right I_12
+    ]
+    meta = {
+        'W': W, 'H': H, 'ol': ol, 'il': il, 'ih': ih,
+        'x_c0_0': x_c0_0, 'x_c0_1': x_c0_1,
+        'x_c1_0': x_c1_0, 'x_c1_1': x_c1_1,
+        'x_c2_0': x_c2_0, 'x_c2_1': x_c2_1,
+        'y_b0': y_b0, 'y_b1': y_b1, 'y_t0': y_t0, 'y_t1': y_t1,
+        'x_mid_left': 0.5 * ol,
+        'x_mid_cross1': 0.5 * (x_c0_1 + x_c1_0),
+        'x_mid_cross2': 0.5 * (x_c1_1 + x_c2_0),
+        'x_mid_right': W - 0.5 * ol,
+        'y_mid_bot': 0.5 * ol,
+        'y_mid_center': 0.5 * (y_b1 + y_t0),
+        'y_mid_top': H - 0.5 * ol,
+    }
+    return islands, meta
+
+
+def _metal_frame_poles(cx, cy, half_x=0.34, half_y=0.32, pole_r=0.014):
+    """4 chan khung sat mong (~2.8cm duong kinh) dat ngay nga tu nhu anh sa ban thi."""
+    return [
+        (cx - half_x, cy - half_y, pole_r, 'metal_leg'),
+        (cx + half_x, cy - half_y, pole_r, 'metal_leg'),
+        (cx - half_x, cy + half_y, pole_r, 'metal_leg'),
+        (cx + half_x, cy + half_y, pole_r, 'metal_leg'),
+    ]
+
+
+def _make_box(cx, cy, sx, sy):
+    return (cx - 0.5 * sx, cy - 0.5 * sy, cx + 0.5 * sx, cy + 0.5 * sy)
+
+
+def build_scenario(name='photo_single_loop', seed=42, dims=None):
+    """Tao ban do kiem thu cho Bai 2 - SENSE (tuy chon seed cho Cap 3 ngau nhien)."""
+    rng = np.random.RandomState(int(seed))
+    islands, m = _official_base_geometry(dims=dims)
+    W, H = m['W'], m['H']
+    name = str(name).strip().lower()
+
+    # Khung sat 4 chan tai giao lo phai (cross2 x mid_center) nhu anh thuc te
+    frame_cx = m['x_mid_cross2'] + 0.04
+    frame_cy = m['y_mid_center']
+    frame_poles = _metal_frame_poles(frame_cx, frame_cy, half_x=0.33, half_y=0.30, pole_r=0.014)
+
+    # 4 vach ngan chinh theo anh thuc te sa ban thi (media_1797931097814_91e48f4c.jpg):
+    # - W1: Chan hanh lang giua ben trai (giua I_00 va I_10, cach mep phai I_00 ~0.35m)
+    # - W2: Chan nhanh ngang tren-trai (giua I_00 va I_01)
+    # - W3: Chan duong bao duoi (noi tu duoi I_11 xuong tuong bao duoi)
+    # - W4: Chan nhanh ngang duoi-phai (giua I_11 va I_12, ngay duoi khung sat)
+    w1_left_mid = (m['x_c0_1'] - 0.35, m['y_b1'], m['x_c0_1'] - 0.35, m['y_t0'])
+    w2_top_c1 = (m['x_c0_1'], m['y_t0'] + 0.30, m['x_c1_0'], m['y_t0'] + 0.30)
+    w3_bot_outer = (m['x_c1_0'] + 0.35, 0.0, m['x_c1_0'] + 0.35, m['y_b0'])
+    w4_bot_c2 = (m['x_c1_1'], m['y_b1'] - 0.25, m['x_c2_0'], m['y_b1'] - 0.25)
+    # Them vach chan tuy chon de ep 1 vong don duy nhat (khong bi re nham vao nhanh phu):
+    w5_top_c2 = (m['x_c1_1'], m['y_t0'] + 0.30, m['x_c2_0'], m['y_t0'] + 0.30)
+    w6_left_entry = (m['x_c0_0'], m['y_b1'], m['x_c0_0'], m['y_t0'])
+    w7_right_mid_entry = (m['x_c2_0'], m['y_b1'], m['x_c2_0'], m['y_t0'])
+
+    if name == 'clean_outer':
+        # Vong ngoai tron tru (dong tat ca nhanh ngang vao trong)
+        barriers = [
+            (m['x_c0_0'], m['y_b1'], m['x_c0_0'], m['y_t0']),
+            (m['x_c2_1'], m['y_b1'], m['x_c2_1'], m['y_t0']),
+            (m['x_c0_1'], m['y_t1'], m['x_c1_0'], m['y_t1']),
+            (m['x_c1_1'], m['y_t1'], m['x_c2_0'], m['y_t1']),
+            (m['x_c0_1'], m['y_b0'], m['x_c1_0'], m['y_b0']),
+            (m['x_c1_1'], m['y_b0'], m['x_c2_0'], m['y_b0']),
+        ]
+        start = (m['x_c1_0'] + 0.5, m['y_mid_bot'], 0.0)
+        wps = [
+            (m['x_mid_right'], m['y_mid_bot']),
+            (m['x_mid_right'], m['y_mid_top']),
+            (m['x_mid_left'], m['y_mid_top']),
+            (m['x_mid_left'], m['y_mid_bot']),
+        ]
+        return TrackMap(
+            name='clean_outer', width_m=W, height_m=H, start_pose=start,
+            islands=islands, barriers=barriers, waypoints=wps,
+            description='Vong ngoai tron tru (hanh lang 0.725m, dong het nhanh trong).'
+        )
+
+    if name == 'photo_single_loop':
+        # Bo cuc giong anh sa ban thi, ep thanh 1 vong lien tuc duy nhat di xuyen hanh lang trong 0.515m + khung sat!
+        # Duong di CCW: Xuat phat duoi-phai (ben phai W3) -> di phai -> len tren qua phai -> di trai duong tren ->
+        # xuong ben trai (W6 chan vao ngo cut) -> di phai duong duoi den W3 -> re len qua cross1 ->
+        # di thang vao hanh lang giua 0.515m -> qua khung sat 4 chan (W4 & W5 dong) ->
+        # ra duong phai giua I_02/I_12 -> re xuong quanh I_12 ve dich!
+        barriers = [
+            w1_left_mid, w2_top_c1, w3_bot_outer, w4_bot_c2, w5_top_c2, w6_left_entry,
+            # Chan doan tren cua duong bao phai khong can, xe ra khoi I_02/I_12 se re xuong ve start:
+            # nhung neu xe di tu start (duoi-phai) di len phia ngoai phai, no can di thang len tren!
+            # Vi vay KHONG chan w7; thay vao do de di het 1 vong khep kin khong re nham:
+            # Start o duoi-trai -> len cross1 -> hanh lang giua -> qua khung sat -> ra phai -> len tren -> trai -> xuong -> ve start!
+        ]
+        # Kiem tra topo cua bo vach [w1, w2, w3, w4, w5, w6]:
+        # - Phia duoi W3: ben phai W3 thong sang duong phai, di len gap nga 3 o (x_mid_right, y_mid_center).
+        #   De la 1 vong DON tuyet doi khong co nga 3: ta chan luon doan duong phai duoi (hoac duong phai tren)
+        #   hoac dat w_right_upper chan giua duong phai va duong tren -> KHONG, neu chan giua duong phai & duong tren
+        #   thi khong len duong tren duoc.
+        #   Xem ky anh that:
+        #   Tu duong bao tren (top) -> di xuong ben phai -> vao giua I_02/I_12? Hay di qua cross2 tren (w5 MO) ->
+        #   ra hanh lang giua -> qua cross1 duoi -> duong bao duoi-trai -> len ben trai -> ve duong bao tren!
+        #   YES!! KIEM TRA VONG DO:
+        #   Vong don khong co bat ky nga 3 nao:
+        #   Chan [w2_top_c1, w3_bot_outer, w4_bot_c2, w6_left_entry, w7_right_mid_exit]!
+        #   Trace vong CCW bat dau o top-mid (di sang TRAI):
+        #     1. Top lane (di TRAI qua I_01, I_00)
+        #     2. Left outer lane (di XUONG qua I_00, I_10; w6 chan loi vao giua)
+        #     3. Bottom-left lane (di PHAI duoi I_10; w3 chan di tiep duoi I_11)
+        #     4. Cross1 lower (di LEN giua I_10 va I_11; w1 chan ben trai, w2 chan len tren!)
+        #     5. Center alley (di PHAI giua I_01 va I_11 -> qua KHUNG SAT 4 CHAN! w4 chan xuong duoi, w7 chan ra phai!)
+        #     6. Cross2 upper (di LEN giua I_01 va I_02) -> HOAC mo w7 va dong w5 + dong doan duoi ben phai!
+        #   Cach 2 (di xuyen ca phia phai): dong [w1, w2, w3, w4, w5, w6] va them vach chan duong phai phia duoi I_12?
+        #   Khong, cach 1 di qua ca: outer top, outer left, outer bot-left, inner cross1, inner center + 4-leg metal frame, inner cross2 -> ve top!
+        #   Va cach 2 (dung nhu anh): bat dau o bot-right -> len outer right -> top -> left -> bot-left -> cross1 -> center -> khung sat -> cross2(w5 mo) hoac right-mid -> ve!
+        #   Chon topo 1 vong don TUYET DOI (0 nga 3) di qua ca hanh lang rong 0.725m + hanh lang hep 0.515m + khung sat 4 chan!
+        barriers = [
+            w1_left_mid,
+            w2_top_c1,
+            w3_bot_outer,
+            w4_bot_c2,
+            w6_left_entry,
+            # Dong duong phai phia tren (tu I_02 sang tuong phai) de xe di:
+            # Start (duoi-phai) -> len outer-right -> re TRAI vao giua I_02/I_12 -> qua KHUNG SAT ->
+            # qua hanh lang giua -> re XUONG cross1 (w1, w2 chan) -> bot-left -> len outer-left ->
+            # top lane (qua I_00, I_01, I_02) -> ... oh can noi lai top->right!
+            # Vay cach sach nhat 100% khong nga 3:
+            # Dong: w1_left_mid, w2_top_c1, w3_bot_outer, w4_bot_c2, w6_left_entry,
+            #       va dong cua vao ben phai o giua (x_c2_1..W tai y_t0? Khong, dong giua I_02/I_12 o w7_right_mid_exit)
+            #       va dong phia tren cross2? Khong -> mo cross2 len top, dong phia phai cua cross2 o top: (x_c2_0, y_t1, x_c2_0, H)!
+            #   Hay tot hon: dung duong ngoai ben phai!
+            #   Mo w7 (giua I_02/I_12), dong w5 (giua I_01/I_02), dong doan duong phai phia tren I_02? Khong can!
+            #   Xem: neu dong [w1, w2, w3, w4, w6, w7_right_mid_exit] + (x_c2_0, y_t1, x_c2_0, H) -> bo I_02/I_12 (nho qua).
+            #   Con neu dong [w1, w2, w3, w4, w5, w6] + chan tren-phai (m['x_c2_1'], m['y_t0'], W, m['y_t0']) ->
+            #   Trace: Khong, luc do top khong noi sang right.
+            #   Vay cach 100% di het 6 dao thanh 1 VONG LON DUY NHAT (17m!):
+            #     Start (x_mid_cross1 + 0.5, y_mid_top, pi) di TRAI tren top lane:
+            #     top (trai) -> outer-left (xuong) -> bot-left (phai) -> cross1 (len) ->
+            #     center alley (phai, qua KHUNG SAT) -> giua I_02/I_12 (phai) ->
+            #     outer-right (len, dong doan xuong duoi I_12 tai y=y_b1!) -> top (trai) -> VE START!
+        ]
+        barriers = [
+            w1_left_mid,
+            w2_top_c1,
+            w3_bot_outer,
+            w4_bot_c2,
+            w5_top_c2,
+            w6_left_entry,
+            (m['x_c2_1'], m['y_b1'], W, m['y_b1']),  # Dong nhanh cut ben duoi phai de thanh 1 vong don hoan hao
+        ]
+        start = (m['x_c1_0'] + 0.80, m['y_mid_top'], math.pi)
+        wps = [
+            (m['x_mid_left'], m['y_mid_top']),
+            (m['x_mid_left'], m['y_mid_bot']),
+            (m['x_mid_cross1'], m['y_mid_bot']),
+            (m['x_mid_cross1'], m['y_mid_center']),
+            (m['x_mid_cross2'], m['y_mid_center']),
+            (m['x_mid_right'], m['y_mid_center']),
+            (m['x_mid_right'], m['y_mid_top']),
+            (m['x_c1_0'] + 0.80, m['y_mid_top']),
+        ]
+        return TrackMap(
+            name='photo_single_loop', width_m=W, height_m=H, start_pose=start,
+            islands=islands, barriers=barriers, circles=frame_poles, waypoints=wps,
+            description='Bo cuc anh sa ban thi (1 vong don khep kin ~15.5m: hanh lang 0.725m + 0.515m + khung sat 4 chan).'
+        )
+
+    if name == 'photo_layout':
+        # Chinh xac 4 vach ngan + 4 chan khung sat nhu anh chup thuc te (co ca nga 3 + tui ngo cut ben trai!)
+        barriers = [w1_left_mid, w2_top_c1, w3_bot_outer, w4_bot_c2]
+        start = (m['x_c1_1'] - 0.30, m['y_mid_top'], math.pi)
+        wps = [
+            (m['x_mid_left'], m['y_mid_top']),
+            (m['x_mid_left'], m['y_mid_bot']),
+            (m['x_mid_cross1'], m['y_mid_bot']),
+            (m['x_mid_cross1'], m['y_mid_center']),
+            (m['x_mid_cross2'], m['y_mid_center']),
+            (m['x_mid_right'], m['y_mid_center']),
+            (m['x_mid_right'], m['y_mid_top']),
+        ]
+        return TrackMap(
+            name='photo_layout', width_m=W, height_m=H, start_pose=start,
+            islands=islands, barriers=barriers, circles=frame_poles, waypoints=wps,
+            description='Bo cuc goc 100% theo anh chup sa ban thi (4 vach chan + khung sat 4 chan + nhanh ngo cut).'
+        )
+
+    if name == 'cap1_static':
+        base = build_scenario('photo_single_loop', seed=seed, dims=dims)
+        # 1 vat can tinh 0.16x0.16m dat lech mep tren duong thang top (chua khe ~0.52m de lach)
+        obs = [
+            _make_box(m['x_c0_0'] + 0.55, m['y_t1'] + 0.14, 0.16, 0.16),
+        ]
+        return TrackMap(
+            name='cap1_static', width_m=W, height_m=H, start_pose=base.start_pose,
+            islands=base.islands, barriers=base.barriers, obstacles=obs,
+            circles=base.circles, waypoints=base.waypoints,
+            description='Cap 1: Vong sa ban chinh thuc + 1 vat can tinh + khung sat 4 chan.'
+        )
+
+    if name == 'cap2_multi':
+        base = build_scenario('photo_single_loop', seed=seed, dims=dims)
+        # 3 vat can tinh bo tri so le (chicane tren top + vat can o duong trai + vat can gan cua phai)
+        obs = [
+            _make_box(m['x_c1_0'] + 0.10, m['y_t1'] + 0.14, 0.15, 0.15),
+            _make_box(m['x_c0_0'] + 0.35, H - 0.14, 0.15, 0.15),
+            _make_box(0.14, m['y_mid_center'] + 0.10, 0.15, 0.16),
+        ]
+        return TrackMap(
+            name='cap2_multi', width_m=W, height_m=H, start_pose=base.start_pose,
+            islands=base.islands, barriers=base.barriers, obstacles=obs,
+            circles=base.circles, waypoints=base.waypoints,
+            description='Cap 2: Vong sa ban chinh thuc + 3 vat can so le (chicane) + khung sat 4 chan.'
+        )
+
+    if name == 'cap3_unseen':
+        # Cap 3: Chon ngau nhien 1 trong 3 topo vong don + dat 3-4 vat can ngau nhien (unseen!) + tru tron
+        topo_idx = int(rng.randint(0, 3))
+        if topo_idx == 0:
+            base = build_scenario('photo_single_loop', seed=seed, dims=dims)
+            candidates = [
+                (m['x_c1_0'] + 0.15, m['y_t1'] + 0.13),
+                (m['x_c0_0'] + 0.45, H - 0.13),
+                (0.13, m['y_mid_center'] + 0.05),
+                (m['x_c0_0'] + 0.45, 0.13),
+                (W - 0.13, m['y_t0'] + 0.35),
+            ]
+        elif topo_idx == 1:
+            # Vong nguoc chieu (di duong duoi qua I_12/I_11 -> len cross1 -> center -> qua cross2 len top -> phai)
+            barriers = [
+                w1_left_mid,
+                w2_top_c1,
+                w4_bot_c2,
+                w6_left_entry,
+                w7_right_mid_entry,
+                (m['x_c0_1'], 0.0, m['x_c0_1'], m['y_b0']),      # Chan bot-left
+                (m['x_c1_0'], m['y_t1'], m['x_c1_0'], H),        # Chan top-left
+            ]
+            start = (m['x_c2_0'] + 0.55, m['y_mid_bot'], math.pi)
+            base = TrackMap(
+                name='cap3_topo1', width_m=W, height_m=H, start_pose=start,
+                islands=islands, barriers=barriers, circles=frame_poles,
+            )
+            candidates = [
+                (m['x_c1_0'] + 0.70, 0.13),
+                (m['x_c1_0'] + 1.20, m['y_b0'] - 0.13),
+                (m['x_c2_0'] + 0.50, H - 0.13),
+                (W - 0.13, m['y_mid_center'] - 0.10),
+            ]
+        else:
+            # Vong ngoai lon + luon hinh chu U vao trong cross1 -> center -> cross2 -> top
+            barriers = [
+                w1_left_mid,
+                w2_top_c1,
+                w4_bot_c2,
+                w6_left_entry,
+                w7_right_mid_entry,
+                (m['x_c1_0'] + 0.80, 0.0, m['x_c1_0'] + 0.80, m['y_b0']),
+                (m['x_c2_1'], m['y_b1'], W, m['y_b1']),
+                (m['x_c2_0'], m['y_t1'], m['x_c2_0'], H),
+            ]
+            start = (m['x_c1_0'] + 0.60, m['y_mid_top'], math.pi)
+            base = TrackMap(
+                name='cap3_topo2', width_m=W, height_m=H, start_pose=start,
+                islands=islands, barriers=barriers, circles=frame_poles,
+            )
+            candidates = [
+                (m['x_c0_0'] + 0.50, H - 0.13),
+                (0.13, m['y_mid_center']),
+                (m['x_c0_0'] + 0.50, 0.13),
+                (m['x_c1_0'] + 0.30, m['y_t1'] + 0.13),
+            ]
+
+        n_obs = min(len(candidates), int(rng.randint(3, 5)))
+        pick = rng.choice(len(candidates), size=n_obs, replace=False)
+        obs = []
+        extra_c = list(base.circles)
+        for idx in pick:
+            cx, cy = candidates[int(idx)]
+            cx += float(rng.uniform(-0.12, 0.12))
+            if rng.rand() < 0.25:
+                extra_c.append((cx, cy, float(rng.uniform(0.06, 0.085)), 'cylinder'))
+            else:
+                sz = float(rng.uniform(0.12, 0.16))
+                obs.append(_make_box(cx, cy, sz, sz))
+        return TrackMap(
+            name='cap3_unseen', width_m=W, height_m=H, start_pose=base.start_pose,
+            islands=base.islands, barriers=base.barriers, obstacles=obs,
+            circles=extra_c, waypoints=base.waypoints,
+            description='Cap 3 (Unseen seed=%d, topo=%d): %d vat can ngau nhien + khung sat.' % (
+                seed, topo_idx, len(pick))
+        )
+
+    if name == 'dead_end_trap':
+        # Bai test ngo cut & lui thoat: dat xe o cua vao tui ngo cut giua I_00 & I_10, quay mui THANG vao
+        # ngo cut hep 0.515m bi chan boi W1 -> xe se lao vao ngo cut, tu phat hien & LUI THOAT ra duong bao trai,
+        # sau do chay tron 1 vong sa ban quay ve cua ngo cut (start)!
+        base = build_scenario('photo_single_loop', seed=seed, dims=dims)
+        barriers = [b for b in base.barriers if b != w6_left_entry]
+        start = (m['x_mid_left'] + 0.25, m['y_mid_center'], 0.0)
+        return TrackMap(
+            name='dead_end_trap', width_m=W, height_m=H, start_pose=start,
+            islands=base.islands, barriers=barriers, circles=base.circles,
+            description='Bai test NGO CUT: xe khoi dau huong thang vao ngo cut hep 0.515m -> phai tu lui thoat & chay vong.'
+        )
+
+    if name == 'slalom_narrow':
+        # Chuoi cua 90 deg lien tiep trong hanh lang hep 0.515m + vat can nho
+        barriers = [
+            w1_left_mid,
+            w2_top_c1,
+            w3_bot_outer,
+            w4_bot_c2,
+            w5_top_c2,
+            w6_left_entry,
+            (m['x_c2_1'], m['y_b1'], W, m['y_b1']),
+        ]
+        # Dat 2 vat can nho 0.11m ngay giua hanh lang trong 0.515m (con khe ~0.38m -> test do chinh xac cuc cao)
+        obs = [
+            _make_box(m['x_c1_0'] + 0.55, m['y_b1'] + 0.06, 0.12, 0.10),
+            _make_box(m['x_c1_0'] + 1.20, m['y_t0'] - 0.06, 0.12, 0.10),
+        ]
+        start = (m['x_mid_cross1'], m['y_mid_bot'] + 0.05, 0.5 * math.pi)
+        return TrackMap(
+            name='slalom_narrow', width_m=W, height_m=H, start_pose=start,
+            islands=islands, barriers=barriers, obstacles=obs, circles=frame_poles,
+            description='Bai test cua hep 90 deg + slalom trong hanh lang trong 0.515m.'
+        )
+
+    if name == 't_junction_deep_deadend':
+        # Bai test NGA BA + NGO CUT SAU 2.0m:
+        # Xe xuat phat duong bao duoi-trai -> gap nga ba tai cross1 (dat Diem Neo #1):
+        #   - Di thang sang Dong mo rong 2.0m nhung bi tuong chan kin o cuoi (x = x_c1_1)!
+        #   - Nhanh re TRAI (len cross1) moi la duong vong that!
+        # Xe se di vao ngo cut 2.0m -> phat hien cut -> LUI BAM DIEM NEO ve dung nga ba cross1 ->
+        # cam Tuong Ao bit nhanh Dong -> re TRAI len cross1 chay tron 1 vong ve dich!
+        barriers = [
+            w1_left_mid,
+            w2_top_c1,
+            (m['x_c1_1'] + 0.05, 0.0, m['x_c1_1'] + 0.05, m['y_b0']),   # Tuong ngo cut sau 2.0m!
+            w4_bot_c2,
+            w5_top_c2,
+            w6_left_entry,
+            (m['x_c2_1'], m['y_b1'], W, m['y_b1']),
+        ]
+        start = (m['x_mid_left'] + 0.35, m['y_mid_bot'], 0.0)
+        wps = [
+            (m['x_mid_cross1'], m['y_mid_bot']),
+            (m['x_mid_cross1'], m['y_mid_center']),
+            (m['x_mid_cross2'], m['y_mid_center']),
+            (m['x_mid_right'], m['y_mid_top']),
+            (m['x_mid_left'], m['y_mid_top']),
+            (m['x_mid_left'], m['y_mid_bot']),
+        ]
+        return TrackMap(
+            name='t_junction_deep_deadend', width_m=W, height_m=H, start_pose=start,
+            islands=islands, barriers=barriers, circles=frame_poles, waypoints=wps,
+            description='Nga ba + ngo cut sau 2.0m: xe phai dat Diem Neo, lui ve nga ba, cam Tuong Ao & re nhanh con lai.'
+        )
+
+    if name in ('obstacle_blocked_reroute', A2_LEFT_DEADEND):
+        # Bai test VAT CAN CHAN KIN LOI (khong du khe di qua):
+        # Tuong tu nga ba cross1, nhung sau 1.4m trong nhanh Dong co 2 thung vat can chan kin duong
+        # (chi con khe 8cm khong the lot qua!) -> xe di vao moi thay bi chan -> lui ve Diem Neo & doi duong!
+        barriers = [
+            w1_left_mid,
+            w2_top_c1,
+            w4_bot_c2,
+            w5_top_c2,
+            w6_left_entry,
+            (m['x_c2_1'], m['y_b1'], W, m['y_b1']),
+        ]
+        # 2 hop vat can lon chan kin chieu rong 0.725m cua hanh lang duoi (dat sau 1.8m sau nga ba cross1
+        # de tu nga ba xe chua thay bit kin -> di vao roi moi phat hien vat can chan -> lui ve Diem Neo!)
+        obs = [
+            _make_box(m['x_c1_0'] + 1.55, 0.17, 0.24, 0.32),
+            _make_box(m['x_c1_0'] + 1.55, m['y_b0'] - 0.17, 0.24, 0.32),
+        ]
+        start = (m['x_mid_left'] + 0.35, m['y_mid_bot'], 0.0)
+        wps = [
+            (m['x_mid_cross1'], m['y_mid_bot']),
+            (m['x_mid_cross1'], m['y_mid_center']),
+            (m['x_mid_cross2'], m['y_mid_center']),
+            (m['x_mid_right'], m['y_mid_top']),
+            (m['x_mid_left'], m['y_mid_top']),
+            (m['x_mid_left'], m['y_mid_bot']),
+        ]
+        description = (
+            'Thu re trai tai A2 vao nhanh ngan co vach chan giua ben trai.'
+            if name == A2_LEFT_DEADEND else
+            'Vat can chan kin loi sau nga ba (khe 8cm): xe vao kiem tra -> lui ve Diem Neo & re nhanh thay the.'
+        )
+        return TrackMap(
+            name=name, width_m=W, height_m=H, start_pose=start,
+            islands=islands, barriers=barriers, obstacles=obs, circles=frame_poles, waypoints=wps,
+            description=description,
+        )
+
+    if name == 'multi_deadend_maze':
+        # Me cung 2 NGO CUT LIEN TIEP tren sa ban Smart City:
+        #   - Ngo cut #1: Nhanh duoi-Dong (sau 1.5m) -> lui ve nga ba cross1, cam Tuong Ao #1, re len cross1.
+        #   - Ngo cut #2: Nhanh giua-Dong giua I_02/I_12 (sau 1.3m, bi chan o x_c2_1) -> lui ve nga ba cross2,
+        #     cam Tuong Ao #2, re TRAI len cross2 (mo w5!) -> ve duong bao tren -> ve dich!
+        barriers = [
+            w1_left_mid,
+            w2_top_c1,
+            (m['x_c1_0'] + 1.62, 0.0, m['x_c1_0'] + 1.62, m['y_b0']),   # Ngo cut #1 (1.85m sau cross1)
+            w4_bot_c2,
+            w6_left_entry,
+            (m['x_c2_1'] - 0.08, m['y_b1'], m['x_c2_1'] - 0.08, m['y_t0']),  # Ngo cut #2 (1.50m sau cross2)
+            (m['x_c2_0'], m['y_t1'], m['x_c2_0'], H),                   # Ep re trai tren top ve dich
+        ]
+        start = (m['x_mid_left'] + 0.35, m['y_mid_bot'], 0.0)
+        wps = [
+            (m['x_mid_cross1'], m['y_mid_bot']),
+            (m['x_mid_cross1'], m['y_mid_center']),
+            (m['x_mid_cross2'], m['y_mid_center']),
+            (m['x_mid_cross2'], m['y_mid_top']),
+            (m['x_mid_left'], m['y_mid_top']),
+            (m['x_mid_left'], m['y_mid_bot']),
+        ]
+        return TrackMap(
+            name='multi_deadend_maze', width_m=W, height_m=H, start_pose=start,
+            islands=islands, barriers=barriers, circles=frame_poles, waypoints=wps,
+            description='Me cung 2 ngo cut sau lien tiep: xe phai dat 2 Diem Neo, cam 2 Tuong Ao & ve dich.'
+        )
+
+    if name == 'l_bend_deadend_map':
+        # BAN DO HOAN TOAN KHAC (KHONG phai 2x3 Smart City!): 5.40m x 4.00m
+        # Co nga ba dan vao NGO CUT CHU L (di thang 2.2m, cua 90 deg trai 1.2m moi gap tuong cut!)
+        # -> kiem tra kha nang lui bam dau vet quay nguoc qua goc cua L ve Diem Neo & chay vong ben trai!
+        Wm, Hm = 5.40, 4.00
+        custom_islands = [
+            (0.72, 0.72, 2.25, 3.28),   # Khoi trai lon
+            (2.90, 2.20, 4.68, 3.28),   # Khoi tren-phai
+            (2.90, 0.72, 4.68, 1.55),   # Khoi duoi-phai
+        ]
+        custom_barriers = [
+            (4.68, 2.05, 5.40, 2.05),   # Tuong ngo cut o cuoi nhanh chu L (phai-giua)!
+            (2.90, 1.55, 2.90, 2.20),   # Dong khe giua 2 khoi phai
+            (2.90, 3.28, 2.90, 4.00),   # Dong nhanh top-phai de vong trai la vong don
+        ]
+        custom_obs = [
+            _make_box(0.16, 2.00, 0.16, 0.16),   # 1 vat can lech ben hanh lang trai
+        ]
+        custom_circles = [
+            (2.58, 2.70, 0.035, 'pole'),
+        ]
+        start = (1.10, 0.36, 0.0)
+        wps = [
+            (2.58, 0.36),
+            (2.58, 2.00),
+            (2.58, 3.64),
+            (0.36, 3.64),
+            (0.36, 0.36),
+        ]
+        return TrackMap(
+            name='l_bend_deadend_map', width_m=Wm, height_m=Hm, start_pose=start,
+            islands=custom_islands, barriers=custom_barriers,
+            obstacles=custom_obs, circles=custom_circles, waypoints=wps,
+            description='Ban do la 5.4x4.0m co NGO CUT CHU L sau goc khuat + cot tru + vat can.'
+        )
+
+    if name == 'random_maze_unseen':
+        # BAN DO ME CUNG NGAU NHIEN HOAN TOAN LA (tao dong theo seed):
+        # Kich thuoc thay doi, be rong hanh lang thay doi (0.58..0.74m), 1 ngo cut sau ngau nhien + 2-3 vat can!
+        cw = float(rng.uniform(0.60, 0.74))
+        mid_w = float(rng.uniform(0.56, 0.68))
+        blk_l = float(rng.uniform(1.35, 1.85))
+        blk_r = float(rng.uniform(1.25, 1.75))
+        blk_h = float(rng.uniform(1.60, 2.20))
+        Wm = cw + blk_l + mid_w + blk_r + cw
+        Hm = cw + blk_h + cw
+
+        x_mid0 = cw + blk_l
+        x_mid1 = x_mid0 + mid_w
+        x_midc = 0.5 * (x_mid0 + x_mid1)
+        dead_depth = float(rng.uniform(0.95, blk_r + 0.35))
+        dead_x = min(Wm - 0.18, x_mid1 + dead_depth)
+
+        # 2 khoi dao lon + 1 vach ngo cut ngau nhien o nhanh phai-duoi + nhanh top-phai dong
+        custom_islands = [
+            (cw, cw, x_mid0, cw + blk_h),
+            (x_mid1, cw, x_mid1 + blk_r, cw + blk_h),
+        ]
+        custom_barriers = [
+            (dead_x, 0.0, dead_x, cw),              # Ngo cut ngau nhien ben phai duoi
+            (x_mid1, cw + blk_h, x_mid1, Hm),       # Dong nhanh tren-phai -> vong chinh di qua giua & trai
+        ]
+        # 2 vat can ngau nhien tren duong bao trai va tren (chua khe >= 0.42m)
+        obs = [
+            _make_box(0.14 if rng.rand() < 0.5 else cw - 0.14, cw + float(rng.uniform(0.35, blk_h - 0.35)), 0.14, 0.14),
+            _make_box(cw + float(rng.uniform(0.35, blk_l - 0.35)), Hm - 0.14, 0.14, 0.14),
+        ]
+        circles = [
+            (x_midc + float(rng.uniform(-0.08, 0.08)), cw + 0.5 * blk_h, 0.03, 'pole'),
+        ]
+        start = (cw + 0.35, 0.5 * cw, 0.0)
+        wps = [
+            (x_midc, 0.5 * cw),
+            (x_midc, cw + 0.5 * blk_h),
+            (x_midc, Hm - 0.5 * cw),
+            (0.5 * cw, Hm - 0.5 * cw),
+            (0.5 * cw, 0.5 * cw),
+        ]
+        return TrackMap(
+            name='random_maze_unseen', width_m=Wm, height_m=Hm, start_pose=start,
+            islands=custom_islands, barriers=custom_barriers,
+            obstacles=obs, circles=circles, waypoints=wps,
+            description='Me cung ngau nhien seed=%d (%.1fx%.1fm, hanh lang %.2fm, ngo cut sau %.2fm).' % (
+                seed, Wm, Hm, cw, dead_depth)
+        )
+
+    raise ValueError('Khong ho tro kich ban: %s (chon trong %s)' % (name, SCENARIO_NAMES))
+
+
+def load_pgm_map(yaml_path, max_segments=2500):
+    """Nap ban do SLAM `.yaml` + `.pgm` (tu map_server / slam.launch) thanh TrackMap."""
+    if not os.path.isfile(yaml_path):
+        raise FileNotFoundError(yaml_path)
+    meta = {}
+    with open(yaml_path, 'r') as f:
+        for line in f:
+            line = line.strip()
+            if not line or line.startswith('#') or ':' not in line:
+                continue
+            k, v = line.split(':', 1)
+            meta[k.strip()] = v.strip()
+    img_rel = meta.get('image', '')
+    img_path = img_rel if os.path.isabs(img_rel) else os.path.join(os.path.dirname(yaml_path), img_rel)
+    res = float(meta.get('resolution', 0.05))
+    occ_th = float(meta.get('occupied_thresh', 0.65))
+
+    import cv2
+    img = cv2.imread(img_path, cv2.IMREAD_GRAYSCALE)
+    if img is None:
+        raise IOError('Khong doc duoc anh map: %s' % img_path)
+    h_px, w_px = img.shape[:2]
+    occ = (1.0 - img.astype(np.float32) / 255.0) >= occ_th
+    occ_u8 = (occ.astype(np.uint8)) * 255
+    contours, _ = cv2.findContours(occ_u8, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE)
+    segs = []
+    for cnt in contours:
+        if len(cnt) < 2:
+            continue
+        approx = cv2.approxPolyDP(cnt, 1.5, True)
+        pts = approx.reshape(-1, 2)
+        for i in range(len(pts)):
+            p0 = pts[i]
+            p1 = pts[(i + 1) % len(pts)]
+            x0, y0 = p0[0] * res, (h_px - 1 - p0[1]) * res
+            x1, y1 = p1[0] * res, (h_px - 1 - p1[1]) * res
+            if math.hypot(x1 - x0, y1 - y0) >= 0.03:
+                segs.append((x0, y0, x1, y1))
+            if len(segs) >= max_segments:
+                break
+        if len(segs) >= max_segments:
+            break
+    W, H = w_px * res, h_px * res
+    return TrackMap(
+        name=os.path.splitext(os.path.basename(yaml_path))[0],
+        width_m=W, height_m=H, start_pose=(0.5 * W, 0.5 * H, 0.0),
+        extra_segments=segs,
+        description='Ban do SLAM nhap tu %s (res=%.3fm/px, %d doan tuong)' % (
+            os.path.basename(yaml_path), res, len(segs))
+    )
+
+
+# =============================================================================
+# 3. TU DONG HIEU CHUAN THONG SO SIM TU DATASET THAT `02_SENSE/data/sense_lidar`
+# =============================================================================
+
+def calibrate_from_dataset(data_dir, out_json_path=None):
+    """Doc tat ca cac phien `scans.npz` trong `data_dir` va trich xuat profile LiDAR + xe that."""
+    dirs = sorted([d for d in glob.glob(os.path.join(data_dir, '*'))
+                   if os.path.isdir(d) and os.path.isfile(os.path.join(d, 'scans.npz'))])
+    if not dirs:
+        return None
+
+    all_hz, all_static_std, all_drop = [], [], []
+    cw_narrow, cw_wide = [], []
+    v_fwd_list, v_rev_list = [], []
+    total_frames = 0
+    moving_frames = 0
+    reverse_frames = 0
+    sessions_summary = []
+
+    for d in dirs:
+        npz = np.load(os.path.join(d, 'scans.npz'), allow_pickle=True)
+        ts = npz['timestamps_mono'].astype(np.float64)
+        r180 = npz['ranges_180'].astype(np.float32)
+        v180 = npz['valid_180'].astype(np.uint8)
+        cmd = npz['cmd'].astype(np.float32)
+        n = len(ts)
+        total_frames += n
+        if n < 5:
+            continue
+        dt = np.diff(ts)
+        dt = dt[(dt > 0.01) & (dt < 1.0)]
+        hz = float(1.0 / np.median(dt)) if len(dt) else 7.8
+        all_hz.append(hz)
+        all_drop.append(float(1.0 - v180.mean()))
+
+        moving = np.abs(cmd[:, 1]) > 0.02
+        moving_frames += int(moving.sum())
+        reverse_frames += int((cmd[:, 1] < -0.02).sum())
+
+        # Be rong hanh lang
+        lmin = np.where(v180[:, 128:142] > 0, r180[:, 128:142], 9.9).min(axis=1)
+        rmin = np.where(v180[:, 38:52] > 0, r180[:, 38:52], 9.9).min(axis=1)
+        cw = lmin + rmin
+        straight = (np.abs(cmd[:, 0]) < 0.15) & (lmin < 1.25) & (rmin < 1.25)
+        for val in cw[straight]:
+            if 0.35 <= val < 0.62:
+                cw_narrow.append(float(val))
+            elif 0.62 <= val < 0.88:
+                cw_wide.append(float(val))
+
+        # Do nhieu tinh
+        st_idx = np.where((~moving[:-1]) & (~moving[1:]))[0]
+        if len(st_idx) > 10:
+            d1, d2 = r180[st_idx], r180[st_idx + 1]
+            both = (v180[st_idx] > 0) & (v180[st_idx + 1] > 0) & (d1 < 3.0) & (d2 < 3.0)
+            diffs = np.abs(d2[both] - d1[both])
+            diffs = diffs[diffs < 0.10]
+            if len(diffs):
+                all_static_std.append(float(np.std(diffs) / math.sqrt(2.0)))
+
+        # He so toc do thuc (m/s moi 1.0 throttle)
+        f_med = np.full(n, np.nan, dtype=np.float32)
+        for i in range(n):
+            m_f = v180[i, 87:94] > 0
+            if int(m_f.sum()) >= 3:
+                f_med[i] = float(np.median(r180[i, 87:94][m_f]))
+        for i in range(n - 5):
+            if np.all(np.abs(cmd[i:i + 6, 0]) < 0.05) and np.all(cmd[i:i + 6, 1] > 0.22):
+                if np.isfinite(f_med[i]) and np.isfinite(f_med[i + 5]) and 0.4 < f_med[i] < 2.8:
+                    df = float(f_med[i] - f_med[i + 5])
+                    dts = float(ts[i + 5] - ts[i])
+                    if dts > 0.2 and 0.05 < df / dts < 0.85:
+                        v_fwd_list.append(df / dts / float(np.mean(cmd[i:i + 6, 1])))
+            if np.all(np.abs(cmd[i:i + 6, 0]) < 0.05) and np.all(cmd[i:i + 6, 1] < -0.15):
+                if np.isfinite(f_med[i]) and np.isfinite(f_med[i + 5]) and 0.2 < f_med[i] < 2.5:
+                    df = float(f_med[i + 5] - f_med[i])
+                    dts = float(ts[i + 5] - ts[i])
+                    if dts > 0.2 and 0.05 < df / dts < 0.85:
+                        v_rev_list.append(df / dts / abs(float(np.mean(cmd[i:i + 6, 1]))))
+
+        sessions_summary.append({
+            'session': os.path.basename(d),
+            'n_samples': n,
+            'duration_s': round(float(ts[-1] - ts[0]), 1),
+            'hz': round(hz, 2),
+            'valid_pct': round(100.0 * float(v180.mean()), 1),
+            'moving_pct': round(100.0 * float(moving.mean()), 1),
+            'reverse_pct': round(100.0 * float((cmd[:, 1] < -0.02).mean()), 1),
+        })
+
+    profile = {
+        'n_sessions': len(sessions_summary),
+        'total_frames': total_frames,
+        'moving_frames': moving_frames,
+        'reverse_frames': reverse_frames,
+        'sensor': {
+            'hz': round(float(np.median(all_hz)), 2) if all_hz else 7.81,
+            'range_noise_std_m': round(float(np.median(all_static_std)), 4) if all_static_std else 0.006,
+            'mean_dropout_180': round(float(np.mean(all_drop)), 3) if all_drop else 0.38,
+        },
+        'track': {
+            'inner_lane_m': round(float(np.median(cw_narrow)), 3) if cw_narrow else 0.515,
+            'outer_lane_m': round(float(np.median(cw_wide)), 3) if cw_wide else 0.725,
+        },
+        'vehicle': {
+            'v_gain_fwd': round(float(np.median(v_fwd_list)), 3) if v_fwd_list else 0.867,
+            'v_gain_rev': round(float(np.median(v_rev_list)), 3) if v_rev_list else 0.844,
+        },
+        'sessions': sessions_summary,
+    }
+    if out_json_path:
+        os.makedirs(os.path.dirname(os.path.abspath(out_json_path)), exist_ok=True)
+        with open(out_json_path, 'w') as f:
+            json.dump(profile, f, indent=2)
+    return profile
+
+
+# =============================================================================
+# 4. RAYCASTER 2D VECTOR HOA + KIEM TRA VA CHAM OBB + MOI TRUONG GYM
+# =============================================================================
+
+def _point_to_segments_min_dist(px, py, segments):
+    """Khoang cach nho nhat tu tap diem (K,) toi tap doan tuong (S, 4)."""
+    if len(segments) == 0:
+        return 9.9
+    ax = segments[:, 0][None, :]
+    ay = segments[:, 1][None, :]
+    dx = (segments[:, 2] - segments[:, 0])[None, :]
+    dy = (segments[:, 3] - segments[:, 1])[None, :]
+    len2 = np.maximum(dx * dx + dy * dy, 1e-12)
+    t = np.clip(((px[:, None] - ax) * dx + (py[:, None] - ay) * dy) / len2, 0.0, 1.0)
+    cx = ax + t * dx
+    cy = ay + t * dy
+    d2 = (px[:, None] - cx) ** 2 + (py[:, None] - cy) ** 2
+    return float(np.sqrt(np.min(d2)))
+
+
+def _segments_intersect_any(edge_segs, wall_segs):
+    """Kiem tra xem 4 canh OBB cua xe (4, 4) co cat bat ky doan tuong nao (S, 4) khong."""
+    if len(wall_segs) == 0:
+        return False
+    p = edge_segs[:, None, 0:2]
+    r = edge_segs[:, None, 2:4] - p
+    q = wall_segs[None, :, 0:2]
+    s = wall_segs[None, :, 2:4] - q
+    rxs = r[..., 0] * s[..., 1] - r[..., 1] * s[..., 0]
+    qp = q - p
+    qpxr = qp[..., 0] * r[..., 1] - qp[..., 1] * r[..., 0]
+    qpxs = qp[..., 0] * s[..., 1] - qp[..., 1] * s[..., 0]
+    valid = np.abs(rxs) > 1e-9
+    t = np.where(valid, qpxs / np.where(valid, rxs, 1.0), -1.0)
+    u = np.where(valid, qpxr / np.where(valid, rxs, 1.0), -1.0)
+    hit = valid & (t >= 0.0) & (t <= 1.0) & (u >= 0.0) & (u <= 1.0)
+    return bool(np.any(hit))
+
+
+class LidarSimEnv(object):
+    """Moi truong gia lap 2D LiDAR Ackermann (Gym-style, nhanh cho RL & Interactive Web UI)."""
+
+    def __init__(self, scenario='photo_single_loop', seed=42, track_map=None,
+                 vehicle_spec=None, sensor_spec=None, domain_randomization=False,
+                 max_steps=900, loop_min_dist_m=8.0, loop_goal_radius_m=0.48):
+        self.scenario = str(scenario)
+        self.seed = int(seed)
+        self.domain_randomization = bool(domain_randomization)
+        self.max_steps = int(max_steps)
+        self.loop_min_dist_m = float(loop_min_dist_m)
+        self.loop_goal_radius_m = float(loop_goal_radius_m)
+
+        self.base_vehicle = dict(DEFAULT_VEHICLE_SPEC)
+        if vehicle_spec:
+            self.base_vehicle.update(vehicle_spec)
+        self.base_sensor = dict(DEFAULT_SENSOR_SPEC)
+        if sensor_spec:
+            self.base_sensor.update(sensor_spec)
+
+        self._custom_map = track_map
+        self.rng = np.random.RandomState(self.seed)
+        self._angles_180_deg = canonical_angles_deg(int(self.base_sensor['n_canonical']))
+        self.reset(scenario=self.scenario, seed=self.seed)
+
+    def _apply_domain_randomization(self):
+        self.veh = dict(self.base_vehicle)
+        self.sen = dict(self.base_sensor)
+        if self.domain_randomization:
+            self.veh['v_gain_fwd'] *= float(self.rng.uniform(0.88, 1.12))
+            self.veh['v_gain_rev'] *= float(self.rng.uniform(0.88, 1.12))
+            self.veh['max_steer_deg'] *= float(self.rng.uniform(0.92, 1.08))
+            self.veh['tau_v_s'] = float(self.rng.uniform(0.08, 0.22))
+            self.veh['tau_steer_s'] = float(self.rng.uniform(0.05, 0.15))
+            self.sen['range_noise_std_m'] = float(self.rng.uniform(0.005, 0.022))
+            self.sen['poisson_keep_prob'] = float(self.rng.uniform(0.62, 0.92))
+            self.sen['grazing_angle_deg'] = float(self.rng.uniform(16.0, 29.0))
+            self.sen['grazing_drop_max'] = float(self.rng.uniform(0.50, 0.85))
+            self.sen['angle_offset_deg'] = float(self.rng.uniform(-2.5, 2.5))
+
+    def reset(self, scenario=None, seed=None, start_pose=None):
+        if scenario is not None:
+            self.scenario = str(scenario)
+        if seed is not None:
+            self.seed = int(seed)
+            self.rng = np.random.RandomState(self.seed)
+
+        self._apply_domain_randomization()
+        if self._custom_map is not None and scenario is None:
+            self.track = self._custom_map
+        else:
+            self.track = build_scenario(self.scenario, seed=self.seed)
+
+        pose = start_pose if start_pose is not None else self.track.start_pose
+        self.x = float(pose[0])
+        self.y = float(pose[1])
+        self.yaw = float(pose[2])
+        if self.domain_randomization and start_pose is None:
+            self.x += float(self.rng.uniform(-0.04, 0.04))
+            self.y += float(self.rng.uniform(-0.04, 0.04))
+            self.yaw += float(self.rng.uniform(-0.08, 0.08))
+
+        self.start_x = self.x
+        self.start_y = self.y
+        self.start_yaw = self.yaw
+        self.v = 0.0
+        self.steer_actual = 0.0
+        self.last_cmd = (0.0, 0.0)
+        self.dt = 1.0 / max(1.0, float(self.sen['hz']))
+        self.sim_t = 0.0
+        self.step_count = 0
+        self.travel_dist_m = 0.0
+        self.max_dist_from_start_m = 0.0
+        self.collision_count = 0
+        self.in_collision = False
+        self.min_clearance_m = 9.9
+        self.curr_clearance_m = 9.9
+        self.loop_completed = False
+        self.stuck_time_s = 0.0
+        self.trajectory = [(round(self.x, 3), round(self.y, 3))]
+        self._wp_visited = [False] * len(self.track.waypoints)
+        self.wp_progress = 0.0
+
+        # Precompute goc tia tho [-pi, +pi)
+        n_raw = int(self.sen['n_raw_rays'])
+        self._raw_rel_angles = np.linspace(-math.pi, math.pi, n_raw, endpoint=False, dtype=np.float32)
+
+        self.curr_clearance_m, self.in_collision = self._check_pose_clearance(self.x, self.y, self.yaw)
+        self.min_clearance_m = self.curr_clearance_m
+        r180, v180 = self.scan_lidar()
+        self.last_ranges_180 = r180
+        self.last_valid_180 = v180
+        return self._get_obs()
+
+    def _car_obb_corners(self, x, y, yaw):
+        hl = 0.5 * float(self.veh['length_m'])
+        hw = 0.5 * float(self.veh['width_m'])
+        c, s = math.cos(yaw), math.sin(yaw)
+        local = np.array([
+            [hl, hw], [hl, -hw], [-hl, -hw], [-hl, hw],
+        ], dtype=np.float32)
+        wx = x + local[:, 0] * c - local[:, 1] * s
+        wy = y + local[:, 0] * s + local[:, 1] * c
+        return wx, wy
+
+    def _check_pose_clearance(self, x, y, yaw):
+        """Tinh khoang cach an toan nho nhat tu khung xe OBB (0.25x0.16m) toi tuong & cot."""
+        wx, wy = self._car_obb_corners(x, y, yaw)
+        mx = 0.5 * (wx + np.roll(wx, -1))
+        my = 0.5 * (wy + np.roll(wy, -1))
+        pts_x = np.concatenate([wx, mx, np.array([x], dtype=np.float32)])
+        pts_y = np.concatenate([wy, my, np.array([y], dtype=np.float32)])
+
+        hit = (x < 0.02 or x > self.track.width_m - 0.02 or y < 0.02 or y > self.track.height_m - 0.02)
+        if not hit:
+            for rx0, ry0, rx1, ry1 in self.track.islands:
+                if rx0 <= x <= rx1 and ry0 <= y <= ry1:
+                    hit = True
+                    break
+
+        # Loc nhanh nhung doan tuong nam trong hop lan can +-0.80m quanh xe (tang toc ~4x)
+        d_wall = 9.9
+        if len(self.track.segments) > 0:
+            pad = 0.80
+            near_m = ((self.track._s_xmax >= x - pad) & (self.track._s_xmin <= x + pad)
+                      & (self.track._s_ymax >= y - pad) & (self.track._s_ymin <= y + pad))
+            near_segs = self.track.segments[near_m]
+            if len(near_segs) > 0:
+                d_wall = _point_to_segments_min_dist(pts_x, pts_y, near_segs)
+                if not hit and d_wall < 0.18:
+                    edges = np.stack([wx, wy, np.roll(wx, -1), np.roll(wy, -1)], axis=1)
+                    hit = _segments_intersect_any(edges, near_segs)
+
+        d_circ = 9.9
+        if len(self.track.circles_arr) > 0:
+            c_arr = self.track.circles_arr
+            c, s = math.cos(yaw), math.sin(yaw)
+            dx = c_arr[:, 0] - x
+            dy = c_arr[:, 1] - y
+            lx = dx * c + dy * s
+            ly = -dx * s + dy * c
+            hl = 0.5 * float(self.veh['length_m'])
+            hw = 0.5 * float(self.veh['width_m'])
+            qx = np.maximum(np.abs(lx) - hl, 0.0)
+            qy = np.maximum(np.abs(ly) - hw, 0.0)
+            dist_c = np.hypot(qx, qy) - c_arr[:, 2]
+            d_circ = float(np.min(dist_c))
+            if d_circ <= 0.0:
+                hit = True
+
+        clearance = 0.0 if hit else max(0.0, min(d_wall, d_circ))
+        return clearance, bool(hit or clearance <= 0.005)
+
+    def scan_lidar(self):
+        """Ban tia 2D vector hoa (NumPy) + mo phong nhieu/mat tia RPLIDAR A1M8 that."""
+        lx = self.x + float(self.veh['lidar_x_offset_m']) * math.cos(self.yaw)
+        ly = self.y + float(self.veh['lidar_x_offset_m']) * math.sin(self.yaw)
+        rmax = float(self.sen['max_range_m'])
+        rmin = float(self.sen['min_range_m'])
+        offset_rad = math.radians(float(self.sen['angle_offset_deg']))
+
+        world_ang = self.yaw + self._raw_rel_angles + offset_rad
+        dx = np.cos(world_ang)  # (R,)
+        dy = np.sin(world_ang)  # (R,)
+        n_rays = len(world_ang)
+
+        best_t = np.full(n_rays, rmax + 1.0, dtype=np.float32)
+        best_sin_inc = np.ones(n_rays, dtype=np.float32)
+
+        # 1. Giao diem tia - doan tuong (vector hoa R x S)
+        if len(self.track.segments) > 0:
+            ax = self.track._s_ax[None, :] - lx
+            ay = self.track._s_ay[None, :] - ly
+            sx = self.track._s_dx[None, :]
+            sy = self.track._s_dy[None, :]
+            denom = dx[:, None] * sy - dy[:, None] * sx
+            ok = np.abs(denom) > 1e-7
+            safe_d = np.where(ok, denom, 1.0)
+            t = (ax * sy - ay * sx) / safe_d
+            u = (ax * dy[:, None] - ay * dx[:, None]) / safe_d
+            hit = ok & (t > 0.01) & (t <= rmax) & (u >= 0.0) & (u <= 1.0)
+            t_mat = np.where(hit, t, rmax + 2.0)
+            idx_min = np.argmin(t_mat, axis=1)
+            t_seg = t_mat[np.arange(n_rays), idx_min]
+            has_seg = t_seg <= rmax
+            best_t = np.where(has_seg, t_seg, best_t)
+            # sin(goc toi) = |dir x wall_tangent| (0 = song song/liec, 1 = vuong goc)
+            sin_inc = np.abs(dx * self.track._s_ty[idx_min] - dy * self.track._s_tx[idx_min])
+            best_sin_inc = np.where(has_seg, sin_inc, best_sin_inc)
+
+        # 2. Giao diem tia - tru tron (4 chan khung sat 2 cm + vat can tru!)
+        if len(self.track.circles_arr) > 0:
+            ocx = self.track.circles_arr[:, 0][None, :] - lx
+            ocy = self.track.circles_arr[:, 1][None, :] - ly
+            rad = self.track.circles_arr[:, 2][None, :]
+            proj = ocx * dx[:, None] + ocy * dy[:, None]
+            oc2 = ocx * ocx + ocy * ocy
+            disc = proj * proj - (oc2 - rad * rad)
+            ok_c = (disc >= 0.0) & (proj > 0.0)
+            t_c = proj - np.sqrt(np.maximum(disc, 0.0))
+            hit_c = ok_c & (t_c > 0.01) & (t_c <= rmax)
+            t_cmat = np.where(hit_c, t_c, rmax + 2.0)
+            t_cmin = np.min(t_cmat, axis=1)
+            closer = t_cmin < best_t
+            best_t = np.where(closer, t_cmin, best_t)
+            best_sin_inc = np.where(closer, 1.0, best_sin_inc)
+
+        raw = np.where((best_t >= rmin) & (best_t <= rmax), best_t, np.inf).astype(np.float32)
+
+        # 3. Mo phong nhieu & mat tia thuc te cua RPLIDAR A1M8 tren formex trang
+        if bool(self.sen.get('realistic_noise', True)):
+            sigma = float(self.sen['range_noise_std_m'])
+            if sigma > 0.0:
+                valid_mask = np.isfinite(raw)
+                noise = self.rng.normal(0.0, sigma, size=n_rays).astype(np.float32)
+                raw = np.where(valid_mask, np.clip(raw + noise, rmin, rmax), np.inf)
+
+            # Mat tia do goc liec (grazing specular reflection)
+            g_deg = float(self.sen.get('grazing_angle_deg', 24.0))
+            g_max = float(self.sen.get('grazing_drop_max', 0.78))
+            if g_deg > 1.0 and g_max > 0.0:
+                sin_th = math.sin(math.radians(g_deg))
+                drop_p = np.where(
+                    best_sin_inc < sin_th,
+                    g_max * (1.0 - best_sin_inc / max(1e-4, sin_th)),
+                    0.0,
+                )
+                grazing_drop = self.rng.rand(n_rays) < drop_p
+                raw = np.where(grazing_drop, np.inf, raw)
+
+            # Thua tia Poisson (RPLIDAR A1M8 ~170-200 pts/vong -> ~62-72% valid tren 180 bin)
+            keep_p = float(self.sen.get('poisson_keep_prob', 0.74))
+            if keep_p < 0.999:
+                # Moi 2 tia tho gom vao 1 bin 2 deg -> xac suat giu 1 tia tho p_ray sao cho
+                # 1 - (1 - p_ray)^2 = keep_p => p_ray = 1 - sqrt(1 - keep_p)
+                p_ray = 1.0 - math.sqrt(max(0.0, 1.0 - keep_p))
+                sparse_drop = self.rng.rand(n_rays) > p_ray
+                raw = np.where(sparse_drop, np.inf, raw)
+
+        r180, v180 = resample_scan_minpool(
+            raw,
+            angle_min=-math.pi,
+            angle_increment=2.0 * math.pi / float(n_rays),
+            n_beams=int(self.sen['n_canonical']),
+            range_min=rmin,
+            range_max=rmax,
+            angle_offset_deg=0.0,
+            invert_angle=False,
+        )
+        return r180, v180
+
+    def _get_obs(self):
+        dx, dy = self.x - self.start_x, self.y - self.start_y
+        c, s = math.cos(self.start_yaw), math.sin(self.start_yaw)
+        return {
+            'ranges_180': self.last_ranges_180.copy(),
+            'valid_180': self.last_valid_180.copy(),
+            'pose': (self.x, self.y, self.yaw),
+            'odom': np.array([dx * c + dy * s, -dx * s + dy * c,
+                              self.yaw - self.start_yaw, self.v, 0.0], dtype=np.float32),
+            'v': self.v,
+            'steer_actual': self.steer_actual,
+            'sim_t': self.sim_t,
+        }
+
+    def step(self, action):
+        """Buoc gia lap Ackermann 1 chu ky LiDAR (`dt = 1/7.81s`).
+
+        action: (steer, throttle) theo quy uoc JetRacer:
+          steer in [-1, +1] (<0 re TRAI, >0 re PHAI),
+          throttle in [-1, +1] (>0 tien, <0 lui).
+        """
+        cmd_steer = float(np.clip(action[0], -1.0, 1.0))
+        cmd_thr = float(np.clip(action[1], -1.0, 1.0))
+        self.last_cmd = (cmd_steer, cmd_thr)
+
+        # Sub-step 3 buoc con (~1cm/sub-step, nhanh va chinh xac khong xuyen tuong)
+        n_sub = 3
+        sub_dt = self.dt / float(n_sub)
+        max_delta = math.radians(float(self.veh['max_steer_deg']))
+        wb = float(self.veh['wheelbase_m'])
+        tau_v = max(0.01, float(self.veh['tau_v_s']))
+        tau_s = max(0.01, float(self.veh['tau_steer_s']))
+
+        v_target = (cmd_thr * float(self.veh['v_gain_fwd']) if cmd_thr >= 0.0
+                    else cmd_thr * float(self.veh['v_gain_rev']))
+        step_dist = 0.0
+        hit_this_step = False
+        min_cl_step = 9.9
+
+        for _ in range(n_sub):
+            self.v += (v_target - self.v) * min(1.0, sub_dt / tau_v)
+            self.steer_actual += (cmd_steer - self.steer_actual) * min(1.0, sub_dt / tau_s)
+            # Quy uoc JetRacer: steer < 0 = re TRAI (+yaw), steer > 0 = re PHAI (-yaw)
+            delta = -self.steer_actual * max_delta
+            nx = self.x + self.v * math.cos(self.yaw) * sub_dt
+            ny = self.y + self.v * math.sin(self.yaw) * sub_dt
+            nyaw = self.yaw + (self.v / wb) * math.tan(delta) * sub_dt
+            nyaw = math.atan2(math.sin(nyaw), math.cos(nyaw))
+
+            cl, collided = self._check_pose_clearance(nx, ny, nyaw)
+            min_cl_step = min(min_cl_step, cl)
+            if collided:
+                hit_this_step = True
+                # Thu truot nhe tai cho (khong xuyen tuong, giam van toc ve 0)
+                self.v = 0.0
+                # Cho phep xoay nhe neu khong cham them
+                cl_rot, col_rot = self._check_pose_clearance(self.x, self.y, nyaw)
+                if not col_rot:
+                    self.yaw = nyaw
+                    min_cl_step = min(min_cl_step, cl_rot)
+            else:
+                step_dist += math.hypot(nx - self.x, ny - self.y)
+                self.x, self.y, self.yaw = nx, ny, nyaw
+
+        self.sim_t += self.dt
+        self.step_count += 1
+        self.travel_dist_m += step_dist
+        if hit_this_step and not self.in_collision:
+            self.collision_count += 1
+        self.in_collision = hit_this_step
+        self.curr_clearance_m = min_cl_step
+        if min_cl_step < self.min_clearance_m:
+            self.min_clearance_m = min_cl_step
+
+        if step_dist < 0.005:
+            self.stuck_time_s += self.dt
+        else:
+            self.stuck_time_s = max(0.0, self.stuck_time_s - 0.5 * self.dt)
+
+        dist_start = math.hypot(self.x - self.start_x, self.y - self.start_y)
+        if dist_start > self.max_dist_from_start_m:
+            self.max_dist_from_start_m = dist_start
+
+        if self.track.waypoints:
+            for idx_w, wp in enumerate(self.track.waypoints):
+                if not self._wp_visited[idx_w]:
+                    if math.hypot(self.x - wp[0], self.y - wp[1]) <= 0.65:
+                        self._wp_visited[idx_w] = True
+            self.wp_progress = float(sum(1 for v in self._wp_visited if v)) / float(len(self._wp_visited))
+        else:
+            self.wp_progress = min(1.0, self.travel_dist_m / max(1.0, self.loop_min_dist_m))
+
+        wp_ok = (self.wp_progress >= 0.75) if self.track.waypoints else (self.max_dist_from_start_m >= 2.2)
+        if (not self.loop_completed
+                and wp_ok
+                and self.travel_dist_m >= self.loop_min_dist_m
+                and dist_start <= self.loop_goal_radius_m):
+            self.loop_completed = True
+
+        if len(self.trajectory) == 0 or math.hypot(
+                self.x - self.trajectory[-1][0], self.y - self.trajectory[-1][1]) >= 0.04:
+            self.trajectory.append((round(self.x, 3), round(self.y, 3)))
+            if len(self.trajectory) > 1200:
+                self.trajectory = self.trajectory[-1200:]
+
+        r180, v180 = self.scan_lidar()
+        self.last_ranges_180 = r180
+        self.last_valid_180 = v180
+
+        # Reward shaping san sang cho Buoc 3 (RL / PPO):
+        # thuong tien ve truoc + giu khe an toan, phat va cham / giat lai / dung im
+        reward = 0.0
+        reward += 2.2 * (step_dist if self.v >= 0.0 else -0.35 * step_dist)
+        if self.curr_clearance_m < 0.14:
+            reward -= 0.40 * (0.14 - self.curr_clearance_m) / 0.14
+        if hit_this_step:
+            reward -= 4.0
+        if self.loop_completed:
+            reward += 25.0
+
+        done = bool(self.loop_completed or self.step_count >= self.max_steps or self.stuck_time_s >= 12.0)
+        info = {
+            'sim_t': round(self.sim_t, 2),
+            'step': self.step_count,
+            'travel_dist_m': round(self.travel_dist_m, 2),
+            'dist_start_m': round(dist_start, 2),
+            'curr_clearance_m': round(self.curr_clearance_m, 3),
+            'min_clearance_m': round(self.min_clearance_m, 3),
+            'collision': hit_this_step,
+            'collision_count': self.collision_count,
+            'loop_completed': self.loop_completed,
+            'wp_progress': round(self.wp_progress, 2),
+            'stuck_time_s': round(self.stuck_time_s, 2),
+        }
+        return self._get_obs(), float(reward), done, info
+
+    def state_dict(self):
+        wx, wy = self._car_obb_corners(self.x, self.y, self.yaw)
+        return {
+            'scenario': self.scenario,
+            'seed': self.seed,
+            'sim_t': round(self.sim_t, 2),
+            'step': self.step_count,
+            'x': round(self.x, 3),
+            'y': round(self.y, 3),
+            'yaw': round(self.yaw, 4),
+            'v': round(self.v, 3),
+            'steer_actual': round(self.steer_actual, 3),
+            'cmd_steer': round(self.last_cmd[0], 3),
+            'cmd_throttle': round(self.last_cmd[1], 3),
+            'obb': [[round(float(wx[i]), 3), round(float(wy[i]), 3)] for i in range(4)],
+            'travel_dist_m': round(self.travel_dist_m, 2),
+            'dist_start_m': round(math.hypot(self.x - self.start_x, self.y - self.start_y), 2),
+            'curr_clearance_m': round(self.curr_clearance_m, 3),
+            'min_clearance_m': round(self.min_clearance_m, 3),
+            'collision_count': self.collision_count,
+            'in_collision': self.in_collision,
+            'loop_completed': self.loop_completed,
+            'ranges_180': [round(float(v), 3) for v in self.last_ranges_180],
+            'valid_180': [int(v) for v in self.last_valid_180],
+            'trajectory': self.trajectory[-500:],
+        }

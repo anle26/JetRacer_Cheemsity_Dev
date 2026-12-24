@@ -1,0 +1,7544 @@
+{
+  "format": "jetracer_see_huong_a_v1",
+  "exported_at": "2026-12-17T07:58:19.342Z",
+  "classes": [
+    "sign_stop",
+    "sign_speed_limit",
+    "sign_turn_left",
+    "sign_turn_right",
+    "sign_go_straight",
+    "sign_no_entry",
+    "sign_pedestrian",
+    "tl_red",
+    "tl_yellow",
+    "tl_green"
+  ],
+  "reviewed_count": 506,
+  "annotations": {
+    "201007_frame_000000.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 177.55,
+          "y": 67.59,
+          "w": 15.74,
+          "h": 21.49
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 158.79,
+          "y": 75.76,
+          "w": 5.45,
+          "h": 7.87
+        }
+      ]
+    },
+    "201007_frame_000001.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 177.6,
+          "y": 65.28,
+          "w": 16.8,
+          "h": 25.44
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 157.7,
+          "y": 75.6,
+          "w": 8.6,
+          "h": 8.8
+        }
+      ]
+    },
+    "201007_frame_000002.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 177.6,
+          "y": 65.28,
+          "w": 16.8,
+          "h": 25.44
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 157.7,
+          "y": 75.6,
+          "w": 7.6,
+          "h": 8.8
+        }
+      ]
+    },
+    "201007_frame_000003.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 176.551500630517,
+          "y": 65.6897604035309,
+          "w": 18.078499369482984,
+          "h": 25.450239596469103
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 157.7,
+          "y": 75.6,
+          "w": 7.6,
+          "h": 8.8
+        }
+      ]
+    },
+    "201007_frame_000004.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 177.57,
+          "y": 65.28,
+          "w": 17.85,
+          "h": 25.44
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 157.7,
+          "y": 75.6,
+          "w": 7.6,
+          "h": 8.8
+        }
+      ]
+    },
+    "201007_frame_000005.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 176.82414880201765,
+          "y": 66.59770491803279,
+          "w": 18.82585119798236,
+          "h": 24.54229508196721
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 157.7,
+          "y": 75.6,
+          "w": 7.6,
+          "h": 8.8
+        }
+      ]
+    },
+    "201007_frame_000006.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 177.6,
+          "y": 65.28,
+          "w": 16.8,
+          "h": 25.44
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 157.7,
+          "y": 74.6,
+          "w": 7.6,
+          "h": 9.8
+        }
+      ]
+    },
+    "201007_frame_000007.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 177.57,
+          "y": 65.28,
+          "w": 17.85,
+          "h": 25.44
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 157.7,
+          "y": 75.6,
+          "w": 7.6,
+          "h": 8.8
+        }
+      ]
+    },
+    "201007_frame_000008.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 177.45944514501892,
+          "y": 65.6897604035309,
+          "w": 17.170554854981077,
+          "h": 25.450239596469103
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 157.7,
+          "y": 75.6,
+          "w": 7.6,
+          "h": 8.8
+        }
+      ]
+    },
+    "201007_frame_000009.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 176.42944514501892,
+          "y": 67.20300126103405,
+          "w": 18.22055485498109,
+          "h": 23.936998738965954
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 157.7,
+          "y": 75.6,
+          "w": 7.6,
+          "h": 8.8
+        }
+      ]
+    },
+    "201007_frame_000010.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 176.12679697351828,
+          "y": 67.80829760403532,
+          "w": 18.523203026481724,
+          "h": 23.331702395964683
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 157.7,
+          "y": 75.6,
+          "w": 7.6,
+          "h": 8.8
+        }
+      ]
+    },
+    "201007_frame_000011.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 176.85414880201765,
+          "y": 65.38711223203026,
+          "w": 17.775851197982348,
+          "h": 25.75288776796974
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 157.7,
+          "y": 75.6,
+          "w": 7.6,
+          "h": 8.8
+        }
+      ]
+    },
+    "201007_frame_000012.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 177.57,
+          "y": 65.28,
+          "w": 17.85,
+          "h": 25.44
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 157.7,
+          "y": 75.6,
+          "w": 7.6,
+          "h": 8.8
+        }
+      ]
+    },
+    "201007_frame_000013.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 177.6,
+          "y": 65.28,
+          "w": 16.8,
+          "h": 25.44
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 157.7,
+          "y": 75.6,
+          "w": 8.6,
+          "h": 8.8
+        }
+      ]
+    },
+    "201007_frame_000014.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 177.57,
+          "y": 65.28,
+          "w": 17.85,
+          "h": 25.44
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 158.7,
+          "y": 75.6,
+          "w": 7.6,
+          "h": 8.8
+        }
+      ]
+    },
+    "201007_frame_000015.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 177.42944514501892,
+          "y": 65.6897604035309,
+          "w": 18.22055485498109,
+          "h": 25.450239596469103
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 157.7,
+          "y": 74.6,
+          "w": 7.6,
+          "h": 9.8
+        }
+      ]
+    },
+    "201007_frame_000016.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 177.57,
+          "y": 65.28,
+          "w": 17.85,
+          "h": 25.44
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 157.7,
+          "y": 75.6,
+          "w": 7.6,
+          "h": 8.8
+        }
+      ]
+    },
+    "201007_frame_000017.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 176.13683480453972,
+          "y": 65.38711223203026,
+          "w": 19.78316519546027,
+          "h": 25.75288776796974
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 157.7,
+          "y": 75.6,
+          "w": 7.6,
+          "h": 8.8
+        }
+      ]
+    },
+    "201007_frame_000018.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 177.76209331651955,
+          "y": 65.38711223203026,
+          "w": 16.86790668348044,
+          "h": 25.75288776796974
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 157.7,
+          "y": 75.6,
+          "w": 7.6,
+          "h": 8.8
+        }
+      ]
+    },
+    "201007_frame_000019.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 176.85414880201768,
+          "y": 65.6897604035309,
+          "w": 17.77585119798232,
+          "h": 25.450239596469103
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 158.7,
+          "y": 75.6,
+          "w": 6.6,
+          "h": 8.8
+        }
+      ]
+    },
+    "201007_frame_000020.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 176.12679697351828,
+          "y": 65.6897604035309,
+          "w": 18.523203026481724,
+          "h": 25.450239596469103
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 157.7,
+          "y": 75.6,
+          "w": 7.6,
+          "h": 8.8
+        }
+      ]
+    },
+    "201007_frame_000021.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 176.12679697351828,
+          "y": 64.78181588902899,
+          "w": 18.523203026481724,
+          "h": 26.35818411097101
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 158.7,
+          "y": 75.6,
+          "w": 6.6,
+          "h": 8.8
+        }
+      ]
+    },
+    "201007_frame_000022.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 176.6,
+          "y": 65.31,
+          "w": 16.8,
+          "h": 24.38
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 156.7,
+          "y": 74.6,
+          "w": 8.6,
+          "h": 9.8
+        }
+      ]
+    },
+    "201007_frame_000023.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 173.57,
+          "y": 57.25,
+          "w": 17.85,
+          "h": 26.5
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 153.7,
+          "y": 67.6,
+          "w": 7.6,
+          "h": 9.8
+        }
+      ]
+    },
+    "201007_frame_000024.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 177.86,
+          "y": 53.67,
+          "w": 18.46,
+          "h": 26.03
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 157.58,
+          "y": 64.56,
+          "w": 6.96,
+          "h": 9.08
+        }
+      ]
+    },
+    "201007_frame_000025.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 179.55,
+          "y": 55.25,
+          "w": 18.9,
+          "h": 26.5
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 158.7,
+          "y": 66.6,
+          "w": 7.6,
+          "h": 8.8
+        }
+      ]
+    },
+    "201007_frame_000026.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 180.55,
+          "y": 52.19,
+          "w": 18.9,
+          "h": 28.62
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 158.7,
+          "y": 64.6,
+          "w": 7.6,
+          "h": 8.8
+        }
+      ]
+    },
+    "201007_frame_000027.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 182.55,
+          "y": 53.16,
+          "w": 18.9,
+          "h": 29.68
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 159.7,
+          "y": 65.6,
+          "w": 7.6,
+          "h": 8.8
+        }
+      ]
+    },
+    "201007_frame_000028.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 186.5,
+          "y": 51.13,
+          "w": 21,
+          "h": 30.74
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 162.7,
+          "y": 64.6,
+          "w": 7.6,
+          "h": 9.8
+        }
+      ]
+    },
+    "201007_frame_000029.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 189.5,
+          "y": 53.13,
+          "w": 21,
+          "h": 30.74
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 162.7,
+          "y": 65.6,
+          "w": 8.6,
+          "h": 10.8
+        }
+      ]
+    },
+    "201007_frame_000030.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 193.47,
+          "y": 50.1,
+          "w": 22.05,
+          "h": 31.8
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 165.7,
+          "y": 64.6,
+          "w": 8.6,
+          "h": 8.8
+        }
+      ]
+    },
+    "201007_frame_000031.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 194.43,
+          "y": 43.01,
+          "w": 24.15,
+          "h": 34.98
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 164.7,
+          "y": 58.6,
+          "w": 9.6,
+          "h": 9.8
+        }
+      ]
+    },
+    "201007_frame_000032.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 195.43,
+          "y": 40.98,
+          "w": 24.15,
+          "h": 36.04
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 164.7,
+          "y": 56.6,
+          "w": 7.6,
+          "h": 10.8
+        }
+      ]
+    },
+    "201007_frame_000033.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 197.4,
+          "y": 38.95,
+          "w": 25.2,
+          "h": 37.1
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 164.7,
+          "y": 55.6,
+          "w": 7.6,
+          "h": 9.8
+        }
+      ]
+    },
+    "201007_frame_000034.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 197.38,
+          "y": 35.92,
+          "w": 26.25,
+          "h": 38.16
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 163.7,
+          "y": 53.6,
+          "w": 8.6,
+          "h": 10.8
+        }
+      ]
+    },
+    "201007_frame_000035.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 200.35,
+          "y": 33.86,
+          "w": 27.3,
+          "h": 40.28
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 163.7,
+          "y": 52.6,
+          "w": 9.6,
+          "h": 10.8
+        }
+      ]
+    },
+    "201007_frame_000036.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 204.32,
+          "y": 29.8,
+          "w": 28.35,
+          "h": 42.4
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 165.7,
+          "y": 49.6,
+          "w": 8.6,
+          "h": 11.8
+        }
+      ]
+    },
+    "201007_frame_000037.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 206.32,
+          "y": 29.77,
+          "w": 28.35,
+          "h": 43.46
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 165.7,
+          "y": 50.6,
+          "w": 9.6,
+          "h": 10.8
+        }
+      ]
+    },
+    "201007_frame_000038.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 207.28,
+          "y": 29.74,
+          "w": 30.45,
+          "h": 44.52
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 165.7,
+          "y": 50.6,
+          "w": 8.6,
+          "h": 11.8
+        }
+      ]
+    },
+    "201007_frame_000039.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 207.28,
+          "y": 29.74,
+          "w": 30.45,
+          "h": 44.52
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 164.7,
+          "y": 50.6,
+          "w": 9.6,
+          "h": 11.8
+        }
+      ]
+    },
+    "201007_frame_000040.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 206.28,
+          "y": 29.71,
+          "w": 30.45,
+          "h": 45.58
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 161.7,
+          "y": 51.6,
+          "w": 9.6,
+          "h": 10.8
+        }
+      ]
+    },
+    "201007_frame_000041.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 204.25,
+          "y": 27.65,
+          "w": 31.5,
+          "h": 47.7
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 159.7,
+          "y": 50.6,
+          "w": 8.6,
+          "h": 11.8
+        }
+      ]
+    },
+    "201007_frame_000042.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 207.22,
+          "y": 25.62,
+          "w": 32.55,
+          "h": 48.76
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 159.7,
+          "y": 49.6,
+          "w": 7.6,
+          "h": 11.8
+        }
+      ]
+    },
+    "201007_frame_000043.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 209.18,
+          "y": 22.53,
+          "w": 34.65,
+          "h": 51.94
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 158.7,
+          "y": 48.6,
+          "w": 9.6,
+          "h": 10.8
+        }
+      ]
+    },
+    "201007_frame_000044.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 212.06,
+          "y": 15.84,
+          "w": 35.41,
+          "h": 54.48
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 158.79,
+          "y": 44.59,
+          "w": 7.26,
+          "h": 10.29
+        }
+      ]
+    },
+    "201007_frame_000045.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 216.1,
+          "y": 13.35,
+          "w": 37.8,
+          "h": 58.3
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 159.7,
+          "y": 43.6,
+          "w": 8.6,
+          "h": 11.8
+        }
+      ]
+    },
+    "201007_frame_000046.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 217.03,
+          "y": 5.26,
+          "w": 40.95,
+          "h": 61.48
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 155.7,
+          "y": 38.6,
+          "w": 10.6,
+          "h": 12.8
+        }
+      ]
+    },
+    "201007_frame_000047.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 224.95,
+          "y": 0,
+          "w": 44.1,
+          "h": 64.8
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 157.7,
+          "y": 34.6,
+          "w": 9.6,
+          "h": 12.8
+        }
+      ]
+    },
+    "201007_frame_000048.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 232.33,
+          "y": 0.1,
+          "w": 48.12,
+          "h": 67.19
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 160.61,
+          "y": 34.6,
+          "w": 8.17,
+          "h": 11.8
+        }
+      ]
+    },
+    "201007_frame_000049.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 243.8,
+          "y": 0,
+          "w": 50.4,
+          "h": 68.8
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 159.7,
+          "y": 33.6,
+          "w": 9.6,
+          "h": 12.8
+        }
+      ]
+    },
+    "201007_frame_000050.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 268.32,
+          "y": 0,
+          "w": 50.44331651954599,
+          "h": 65.8
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 161.7,
+          "y": 26.6,
+          "w": 11.6,
+          "h": 13.8
+        }
+      ]
+    },
+    "201007_frame_000051.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 159.7,
+          "y": 30.6,
+          "w": 10.6,
+          "h": 13.8
+        }
+      ]
+    },
+    "201007_frame_000052.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 161.7,
+          "y": 31.6,
+          "w": 9.6,
+          "h": 13.8
+        }
+      ]
+    },
+    "201007_frame_000053.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 161.7,
+          "y": 29.58,
+          "w": 12.6,
+          "h": 14.84
+        }
+      ]
+    },
+    "201007_frame_000054.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 151.7,
+          "y": 40.55,
+          "w": 12.6,
+          "h": 15.9
+        }
+      ]
+    },
+    "201007_frame_000055.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 162.7,
+          "y": 25.52,
+          "w": 12.6,
+          "h": 16.96
+        }
+      ]
+    },
+    "201007_frame_000056.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 163.03,
+          "y": 28.85,
+          "w": 11.2,
+          "h": 14.83
+        }
+      ]
+    },
+    "201007_frame_000057.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 160.7,
+          "y": 27.46,
+          "w": 12.6,
+          "h": 19.08
+        }
+      ]
+    },
+    "201007_frame_000058.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 153.65,
+          "y": 31.43,
+          "w": 14.7,
+          "h": 20.14
+        }
+      ]
+    },
+    "201007_frame_000059.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 159.65,
+          "y": 26.43,
+          "w": 14.7,
+          "h": 20.14
+        }
+      ]
+    },
+    "201007_frame_000060.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 155.57,
+          "y": 16.28,
+          "w": 17.85,
+          "h": 25.44
+        }
+      ]
+    },
+    "201007_frame_000061.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 148.55,
+          "y": 20.19,
+          "w": 18.9,
+          "h": 28.62
+        }
+      ]
+    },
+    "201007_frame_000062.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 150.5,
+          "y": 19.13,
+          "w": 21,
+          "h": 30.74
+        }
+      ]
+    },
+    "201007_frame_000063.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 160.61,
+          "y": 27.04,
+          "w": 21.19,
+          "h": 30.26
+        }
+      ]
+    },
+    "201007_frame_000064.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 184.32,
+          "y": 21.77,
+          "w": 28.35,
+          "h": 43.46
+        }
+      ]
+    },
+    "201007_frame_000065.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 262,
+          "y": 18.41,
+          "w": 42,
+          "h": 56.18
+        }
+      ]
+    },
+    "201007_frame_000066.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000067.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000068.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 95.7,
+          "y": 7.6,
+          "w": 6.6,
+          "h": 6.8
+        }
+      ]
+    },
+    "201007_frame_000069.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 115.21,
+          "y": 24.31,
+          "w": 10.9,
+          "h": 14.53
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 101.59,
+          "y": 29.46,
+          "w": 4.84,
+          "h": 7.57
+        }
+      ]
+    },
+    "201007_frame_000070.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 137,
+          "y": 29.46,
+          "w": 9.08,
+          "h": 13.32
+        }
+      ]
+    },
+    "201007_frame_000071.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 151.53,
+          "y": 30.37,
+          "w": 10.29,
+          "h": 15.44
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 138.81,
+          "y": 35.81,
+          "w": 4.24,
+          "h": 6.96
+        }
+      ]
+    },
+    "201007_frame_000072.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 168.62,
+          "y": 41.46,
+          "w": 15.75,
+          "h": 19.08
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 152.7,
+          "y": 46.6,
+          "w": 9.6,
+          "h": 9.8
+        }
+      ]
+    },
+    "201007_frame_000073.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 177.62,
+          "y": 35.37,
+          "w": 15.75,
+          "h": 22.26
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 158.7,
+          "y": 39.6,
+          "w": 8.6,
+          "h": 12.8
+        }
+      ]
+    },
+    "201007_frame_000074.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 191.57,
+          "y": 39.28,
+          "w": 17.85,
+          "h": 25.44
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 165.7,
+          "y": 48.6,
+          "w": 7.6,
+          "h": 8.8
+        }
+      ]
+    },
+    "201007_frame_000075.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 198.53,
+          "y": 40.19,
+          "w": 19.95,
+          "h": 28.62
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 164.7,
+          "y": 50.6,
+          "w": 8.6,
+          "h": 9.8
+        }
+      ]
+    },
+    "201007_frame_000076.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 210.35,
+          "y": 29.95,
+          "w": 27.3,
+          "h": 37.1
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 162.7,
+          "y": 43.6,
+          "w": 9.6,
+          "h": 11.8
+        }
+      ]
+    },
+    "201007_frame_000077.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 241.11,
+          "y": 16.14,
+          "w": 36.92,
+          "h": 52.96
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 169.99,
+          "y": 41.56,
+          "w": 5.75,
+          "h": 9.08
+        }
+      ]
+    },
+    "201007_frame_000078.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 282.07,
+          "y": 18.2,
+          "w": 37.93,
+          "h": 64.6
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 170.7,
+          "y": 46.6,
+          "w": 9.6,
+          "h": 11.8
+        }
+      ]
+    },
+    "201007_frame_000079.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 169.7,
+          "y": 50.6,
+          "w": 6.6,
+          "h": 10.8
+        }
+      ]
+    },
+    "201007_frame_000080.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 174.7,
+          "y": 41.6,
+          "w": 9.6,
+          "h": 12.8
+        }
+      ]
+    },
+    "201007_frame_000081.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 175.7,
+          "y": 48.6,
+          "w": 8.6,
+          "h": 11.8
+        }
+      ]
+    },
+    "201007_frame_000082.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 166.42383354350568,
+          "y": 37.08972257250946,
+          "w": 8.876166456494303,
+          "h": 11.360277427490537
+        }
+      ]
+    },
+    "201007_frame_000083.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 157.7,
+          "y": 35.6,
+          "w": 10.6,
+          "h": 12.8
+        }
+      ]
+    },
+    "201007_frame_000084.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 150.7,
+          "y": 40.6,
+          "w": 12.6,
+          "h": 13.8
+        }
+      ]
+    },
+    "201007_frame_000085.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 150.7,
+          "y": 38.55,
+          "w": 11.6,
+          "h": 15.9
+        }
+      ]
+    },
+    "201007_frame_000086.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 152.7,
+          "y": 43.6,
+          "w": 10.6,
+          "h": 13.8
+        }
+      ]
+    },
+    "201007_frame_000087.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 154.68,
+          "y": 36.55,
+          "w": 13.65,
+          "h": 15.9
+        }
+      ]
+    },
+    "201007_frame_000088.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 158.7,
+          "y": 46.55,
+          "w": 11.6,
+          "h": 15.9
+        }
+      ]
+    },
+    "201007_frame_000089.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 150.7,
+          "y": 55.6,
+          "w": 10.6,
+          "h": 13.8
+        }
+      ]
+    },
+    "201007_frame_000090.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 157.7,
+          "y": 50.58,
+          "w": 12.6,
+          "h": 14.84
+        }
+      ]
+    },
+    "201007_frame_000091.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 158.7,
+          "y": 46.49,
+          "w": 11.6,
+          "h": 18.02
+        }
+      ]
+    },
+    "201007_frame_000092.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 158.7,
+          "y": 49.49,
+          "w": 12.6,
+          "h": 18.02
+        }
+      ]
+    },
+    "201007_frame_000093.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 159.65,
+          "y": 39.43,
+          "w": 14.7,
+          "h": 20.14
+        }
+      ]
+    },
+    "201007_frame_000094.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 161.62,
+          "y": 29.37,
+          "w": 15.75,
+          "h": 22.26
+        }
+      ]
+    },
+    "201007_frame_000095.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 153.95,
+          "y": 45.2,
+          "w": 12.71,
+          "h": 18.46
+        }
+      ]
+    },
+    "201007_frame_000096.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 158.6,
+          "y": 38.28,
+          "w": 16.8,
+          "h": 25.44
+        }
+      ]
+    },
+    "201007_frame_000097.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 158.57,
+          "y": 40.19,
+          "w": 17.85,
+          "h": 28.62
+        }
+      ]
+    },
+    "201007_frame_000098.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 164.5,
+          "y": 40.13,
+          "w": 21,
+          "h": 30.74
+        }
+      ]
+    },
+    "201007_frame_000099.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 174.47,
+          "y": 32.07,
+          "w": 22.05,
+          "h": 32.86
+        }
+      ]
+    },
+    "201007_frame_000100.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 190.4,
+          "y": 31.92,
+          "w": 25.2,
+          "h": 38.16
+        }
+      ]
+    },
+    "201007_frame_000101.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 185.35,
+          "y": 43.86,
+          "w": 27.3,
+          "h": 40.28
+        }
+      ]
+    },
+    "201007_frame_000102.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 199.04,
+          "y": 23.71,
+          "w": 31.78,
+          "h": 47.21
+        }
+      ]
+    },
+    "201007_frame_000103.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 206.12,
+          "y": 32.44,
+          "w": 36.75,
+          "h": 55.12
+        }
+      ]
+    },
+    "201007_frame_000104.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 235.88,
+          "y": 14.2,
+          "w": 47.25,
+          "h": 67.6
+        }
+      ]
+    },
+    "201007_frame_000105.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 287.11,
+          "y": 16.75,
+          "w": 32.89,
+          "h": 76.57
+        }
+      ]
+    },
+    "201007_frame_000106.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 5,
+          "class_name": "sign_no_entry",
+          "x": 0,
+          "y": 44.2,
+          "w": 10.8,
+          "h": 18.6
+        }
+      ]
+    },
+    "201007_frame_000107.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 5,
+          "class_name": "sign_no_entry",
+          "x": 34.2,
+          "y": 51.2,
+          "w": 14.6,
+          "h": 18.6
+        }
+      ]
+    },
+    "201007_frame_000108.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 5,
+          "class_name": "sign_no_entry",
+          "x": 83.73,
+          "y": 53.06,
+          "w": 13.62,
+          "h": 16.65
+        }
+      ]
+    },
+    "201007_frame_000109.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 5,
+          "class_name": "sign_no_entry",
+          "x": 113.2,
+          "y": 50.2,
+          "w": 10.6,
+          "h": 16.6
+        }
+      ]
+    },
+    "201007_frame_000110.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 5,
+          "class_name": "sign_no_entry",
+          "x": 133.2,
+          "y": 46.2,
+          "w": 10.6,
+          "h": 16.6
+        }
+      ]
+    },
+    "201007_frame_000111.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 5,
+          "class_name": "sign_no_entry",
+          "x": 135.2,
+          "y": 48.2,
+          "w": 11.6,
+          "h": 17.6
+        }
+      ]
+    },
+    "201007_frame_000112.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 5,
+          "class_name": "sign_no_entry",
+          "x": 143.2,
+          "y": 44.2,
+          "w": 10.6,
+          "h": 19.6
+        }
+      ]
+    },
+    "201007_frame_000113.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 5,
+          "class_name": "sign_no_entry",
+          "x": 178.2,
+          "y": 40.2,
+          "w": 11.6,
+          "h": 19.6
+        }
+      ]
+    },
+    "201007_frame_000114.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 5,
+          "class_name": "sign_no_entry",
+          "x": 192.69,
+          "y": 43.98,
+          "w": 15.74,
+          "h": 22.4
+        }
+      ]
+    },
+    "201007_frame_000115.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 5,
+          "class_name": "sign_no_entry",
+          "x": 191.2,
+          "y": 45.16,
+          "w": 14.6,
+          "h": 22.68
+        }
+      ]
+    },
+    "201007_frame_000116.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 5,
+          "class_name": "sign_no_entry",
+          "x": 189.2,
+          "y": 40.12,
+          "w": 13.6,
+          "h": 23.76
+        }
+      ]
+    },
+    "201007_frame_000117.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 5,
+          "class_name": "sign_no_entry",
+          "x": 172.2,
+          "y": 43.12,
+          "w": 14.6,
+          "h": 23.76
+        }
+      ]
+    },
+    "201007_frame_000118.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 5,
+          "class_name": "sign_no_entry",
+          "x": 154.2,
+          "y": 48.04,
+          "w": 15.6,
+          "h": 25.92
+        }
+      ]
+    },
+    "201007_frame_000119.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 5,
+          "class_name": "sign_no_entry",
+          "x": 190.2,
+          "y": 46.88,
+          "w": 16.6,
+          "h": 30.24
+        }
+      ]
+    },
+    "201007_frame_000120.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 5,
+          "class_name": "sign_no_entry",
+          "x": 233.24,
+          "y": 39.14,
+          "w": 25.12,
+          "h": 34.2
+        }
+      ]
+    },
+    "201007_frame_000121.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 5,
+          "class_name": "sign_no_entry",
+          "x": 246.04,
+          "y": 35.56,
+          "w": 25.92,
+          "h": 38.88
+        }
+      ]
+    },
+    "201007_frame_000122.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 5,
+          "class_name": "sign_no_entry",
+          "x": 253.92,
+          "y": 33.48,
+          "w": 29.16,
+          "h": 41.04
+        }
+      ]
+    },
+    "201007_frame_000123.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 5,
+          "class_name": "sign_no_entry",
+          "x": 276.82,
+          "y": 29.46,
+          "w": 31.48,
+          "h": 43.88
+        }
+      ]
+    },
+    "201007_frame_000124.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000125.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 13.7,
+          "y": 54.6,
+          "w": 8.6,
+          "h": 6.8
+        }
+      ]
+    },
+    "201007_frame_000126.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 72.7,
+          "y": 58.6,
+          "w": 9.6,
+          "h": 8.8
+        }
+      ]
+    },
+    "201007_frame_000127.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 110.7,
+          "y": 54.6,
+          "w": 9.6,
+          "h": 11.8
+        }
+      ]
+    },
+    "201007_frame_000128.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 123.7,
+          "y": 69.6,
+          "w": 11.6,
+          "h": 9.8
+        }
+      ]
+    },
+    "201007_frame_000129.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 141.7,
+          "y": 61.6,
+          "w": 11.6,
+          "h": 11.8
+        }
+      ]
+    },
+    "201007_frame_000130.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 154.7,
+          "y": 58.6,
+          "w": 12.6,
+          "h": 13.8
+        }
+      ]
+    },
+    "201007_frame_000131.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 143.55,
+          "y": 52.6,
+          "w": 18.9,
+          "h": 13.8
+        }
+      ]
+    },
+    "201007_frame_000132.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 150.65,
+          "y": 56.58,
+          "w": 14.7,
+          "h": 14.84
+        }
+      ]
+    },
+    "201007_frame_000133.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 166.18,
+          "y": 50.55,
+          "w": 13.65,
+          "h": 15.9
+        }
+      ]
+    },
+    "201007_frame_000134.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 181.7,
+          "y": 44.52,
+          "w": 12.6,
+          "h": 16.96
+        }
+      ]
+    },
+    "201007_frame_000135.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 172.68,
+          "y": 48.58,
+          "w": 13.65,
+          "h": 14.84
+        },
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 216.9,
+          "y": 48.52,
+          "w": 7.26,
+          "h": 16.04
+        }
+      ]
+    },
+    "201007_frame_000136.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 193.68,
+          "y": 47.49,
+          "w": 13.65,
+          "h": 18.02
+        },
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 242.93,
+          "y": 49.43,
+          "w": 8.47,
+          "h": 15.74
+        }
+      ]
+    },
+    "201007_frame_000137.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 187.65,
+          "y": 45.52,
+          "w": 14.7,
+          "h": 16.96
+        },
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 238.69,
+          "y": 46.1,
+          "w": 8.47,
+          "h": 17.25
+        }
+      ]
+    },
+    "201007_frame_000138.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 197.65,
+          "y": 53.49,
+          "w": 14.7,
+          "h": 18.02
+        },
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 253.52,
+          "y": 53.67,
+          "w": 10.59,
+          "h": 18.16
+        }
+      ]
+    },
+    "201007_frame_000139.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 209.65,
+          "y": 52.46,
+          "w": 14.7,
+          "h": 19.08
+        },
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 271.98,
+          "y": 53.37,
+          "w": 10.29,
+          "h": 20.28
+        }
+      ]
+    },
+    "201007_frame_000140.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 206.65,
+          "y": 54.43,
+          "w": 14.7,
+          "h": 20.14
+        },
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 268.35,
+          "y": 55.49,
+          "w": 11.8,
+          "h": 20.88
+        }
+      ]
+    },
+    "201007_frame_000141.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 210.6,
+          "y": 50.37,
+          "w": 16.8,
+          "h": 22.26
+        },
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 279.24,
+          "y": 52.76,
+          "w": 15.13,
+          "h": 23.3
+        }
+      ]
+    },
+    "201007_frame_000142.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 211.6,
+          "y": 49.28,
+          "w": 16.8,
+          "h": 25.44
+        },
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 281.97,
+          "y": 53.06,
+          "w": 15.74,
+          "h": 23
+        }
+      ]
+    },
+    "201007_frame_000143.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 221.57,
+          "y": 51.16,
+          "w": 17.85,
+          "h": 29.68
+        },
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 298.61,
+          "y": 57.6,
+          "w": 14.53,
+          "h": 25.73
+        }
+      ]
+    },
+    "201007_frame_000144.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 232.94,
+          "y": 52.16,
+          "w": 18.46,
+          "h": 29.36
+        }
+      ]
+    },
+    "201007_frame_000145.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 255.47,
+          "y": 44.07,
+          "w": 22.05,
+          "h": 32.86
+        }
+      ]
+    },
+    "201007_frame_000146.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 247.5,
+          "y": 47.01,
+          "w": 21,
+          "h": 34.98
+        }
+      ]
+    },
+    "201007_frame_000147.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 255.45,
+          "y": 39.92,
+          "w": 23.1,
+          "h": 38.16
+        }
+      ]
+    },
+    "201007_frame_000148.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 262.9,
+          "y": 26.43,
+          "w": 23.91,
+          "h": 42.98
+        }
+      ]
+    },
+    "201007_frame_000149.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 299.5,
+          "y": 35.56,
+          "w": 20.5,
+          "h": 50.88
+        }
+      ]
+    },
+    "201007_frame_000150.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000151.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000152.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000153.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000154.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000155.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000156.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000157.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000158.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 304.62,
+          "y": 44.04,
+          "w": 15.38,
+          "h": 33.92
+        }
+      ]
+    },
+    "201007_frame_000159.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 284.27,
+          "y": 44.77,
+          "w": 30.45,
+          "h": 43.46
+        }
+      ]
+    },
+    "201007_frame_000160.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 291.35,
+          "y": 38.84,
+          "w": 27.84,
+          "h": 47.21
+        }
+      ]
+    },
+    "201007_frame_000161.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 298.48,
+          "y": 28.5,
+          "w": 21.52,
+          "h": 53
+        }
+      ]
+    },
+    "201007_frame_000162.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 275.91,
+          "y": 23.4,
+          "w": 32.99,
+          "h": 57.2
+        }
+      ]
+    },
+    "201007_frame_000163.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 300.52,
+          "y": 47.53,
+          "w": 19.48,
+          "h": 51.94
+        }
+      ]
+    },
+    "201007_frame_000164.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000165.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000166.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000167.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000168.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000169.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000170.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000171.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000172.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000173.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000174.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000175.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000176.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000177.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000178.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000179.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000180.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000181.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000182.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000183.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000184.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000185.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000186.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000187.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000188.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000189.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000190.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000191.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000192.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000193.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000194.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000195.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000196.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000197.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000198.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000199.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000200.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000201.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000202.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000203.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000204.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000205.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000206.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000207.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000208.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000209.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000210.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000211.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000212.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000213.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000214.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000215.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000216.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000217.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000218.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201007_frame_000219.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201302_frame_000000.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 186.03,
+          "y": 77.28,
+          "w": 18.46,
+          "h": 26.03
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 158.18,
+          "y": 87.57,
+          "w": 6.66,
+          "h": 7.87
+        }
+      ]
+    },
+    "201302_frame_000001.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 188.55,
+          "y": 68.22,
+          "w": 18.9,
+          "h": 27.56
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 158.7,
+          "y": 79.6,
+          "w": 7.6,
+          "h": 8.8
+        }
+      ]
+    },
+    "201302_frame_000002.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 193.5,
+          "y": 46.13,
+          "w": 21,
+          "h": 30.74
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 161.7,
+          "y": 58.6,
+          "w": 8.6,
+          "h": 9.8
+        }
+      ]
+    },
+    "201302_frame_000003.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 192.08,
+          "y": 51.85,
+          "w": 19.37,
+          "h": 29.05
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 161.21,
+          "y": 63.96,
+          "w": 6.36,
+          "h": 8.47
+        }
+      ]
+    },
+    "201302_frame_000004.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 189.53,
+          "y": 53.16,
+          "w": 19.95,
+          "h": 29.68
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 158.7,
+          "y": 65.6,
+          "w": 7.6,
+          "h": 9.8
+        }
+      ]
+    },
+    "201302_frame_000005.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 189.53,
+          "y": 55.16,
+          "w": 19.95,
+          "h": 29.68
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 158.7,
+          "y": 67.6,
+          "w": 7.6,
+          "h": 9.8
+        }
+      ]
+    },
+    "201302_frame_000006.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 187.53,
+          "y": 54.16,
+          "w": 19.95,
+          "h": 29.68
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 156.7,
+          "y": 66.6,
+          "w": 7.6,
+          "h": 9.8
+        }
+      ]
+    },
+    "201302_frame_000007.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 187.5,
+          "y": 54.16,
+          "w": 21,
+          "h": 29.68
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 156.7,
+          "y": 66.6,
+          "w": 7.6,
+          "h": 9.8
+        }
+      ]
+    },
+    "201302_frame_000008.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 190.5,
+          "y": 50.1,
+          "w": 21,
+          "h": 31.8
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 156.7,
+          "y": 63.6,
+          "w": 8.6,
+          "h": 10.8
+        }
+      ]
+    },
+    "201302_frame_000009.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 188.47,
+          "y": 54.07,
+          "w": 22.05,
+          "h": 32.86
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 153.7,
+          "y": 68.6,
+          "w": 8.6,
+          "h": 9.8
+        }
+      ]
+    },
+    "201302_frame_000010.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 192.45,
+          "y": 58.04,
+          "w": 23.1,
+          "h": 33.92
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 155.7,
+          "y": 72.6,
+          "w": 8.6,
+          "h": 9.8
+        }
+      ]
+    },
+    "201302_frame_000011.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 196.43,
+          "y": 58.01,
+          "w": 24.15,
+          "h": 34.98
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 156.7,
+          "y": 72.6,
+          "w": 8.6,
+          "h": 10.8
+        }
+      ]
+    },
+    "201302_frame_000012.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 202.4,
+          "y": 56.95,
+          "w": 25.2,
+          "h": 37.1
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 159.7,
+          "y": 72.6,
+          "w": 8.6,
+          "h": 11.8
+        }
+      ]
+    },
+    "201302_frame_000013.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 211.38,
+          "y": 54.86,
+          "w": 26.25,
+          "h": 40.28
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 163.7,
+          "y": 72.6,
+          "w": 7.6,
+          "h": 9.8
+        }
+      ]
+    },
+    "201302_frame_000014.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 214.3,
+          "y": 55.8,
+          "w": 29.4,
+          "h": 42.4
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 162.7,
+          "y": 75.6,
+          "w": 9.6,
+          "h": 9.8
+        }
+      ]
+    },
+    "201302_frame_000015.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 223.25,
+          "y": 52.71,
+          "w": 31.5,
+          "h": 45.58
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 164.7,
+          "y": 74.6,
+          "w": 8.6,
+          "h": 10.8
+        }
+      ]
+    },
+    "201302_frame_000016.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 234.18,
+          "y": 48.62,
+          "w": 34.65,
+          "h": 48.76
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 167.7,
+          "y": 71.6,
+          "w": 8.6,
+          "h": 10.8
+        }
+      ]
+    },
+    "201302_frame_000017.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 240.1,
+          "y": 50.47,
+          "w": 37.8,
+          "h": 54.06
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 168.7,
+          "y": 75.6,
+          "w": 8.6,
+          "h": 10.8
+        }
+      ]
+    },
+    "201302_frame_000018.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 248.07,
+          "y": 45.5,
+          "w": 38.85,
+          "h": 53
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 169.7,
+          "y": 72.6,
+          "w": 8.6,
+          "h": 10.8
+        }
+      ]
+    },
+    "201302_frame_000019.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 256,
+          "y": 40.35,
+          "w": 42,
+          "h": 58.3
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 170.7,
+          "y": 69.6,
+          "w": 8.6,
+          "h": 10.8
+        }
+      ]
+    },
+    "201302_frame_000020.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 265,
+          "y": 42.29,
+          "w": 42,
+          "h": 60.42
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 170.7,
+          "y": 72.6,
+          "w": 9.6,
+          "h": 11.8
+        }
+      ]
+    },
+    "201302_frame_000021.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 285.15,
+          "y": 37.2,
+          "w": 34.85,
+          "h": 71.6
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 168.7,
+          "y": 71.6,
+          "w": 8.6,
+          "h": 11.8
+        }
+      ]
+    },
+    "201302_frame_000022.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 168.7,
+          "y": 78.6,
+          "w": 9.6,
+          "h": 11.8
+        }
+      ]
+    },
+    "201302_frame_000023.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 165.45,
+          "y": 82.12,
+          "w": 9.68,
+          "h": 11.8
+        }
+      ]
+    },
+    "201302_frame_000024.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 171.7,
+          "y": 78.6,
+          "w": 10.6,
+          "h": 12.8
+        }
+      ]
+    },
+    "201302_frame_000025.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 174.7,
+          "y": 63.6,
+          "w": 10.6,
+          "h": 12.8
+        }
+      ]
+    },
+    "201302_frame_000026.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 170.7,
+          "y": 65.6,
+          "w": 10.6,
+          "h": 12.8
+        }
+      ]
+    },
+    "201302_frame_000027.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 168.7,
+          "y": 66.6,
+          "w": 10.6,
+          "h": 13.8
+        }
+      ]
+    },
+    "201302_frame_000028.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 167.7,
+          "y": 64.58,
+          "w": 11.6,
+          "h": 14.84
+        }
+      ]
+    },
+    "201302_frame_000029.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 171.7,
+          "y": 65.55,
+          "w": 12.6,
+          "h": 15.9
+        }
+      ]
+    },
+    "201302_frame_000030.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 163.7,
+          "y": 69.58,
+          "w": 11.6,
+          "h": 14.84
+        }
+      ]
+    },
+    "201302_frame_000031.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 161.7,
+          "y": 71.52,
+          "w": 12.6,
+          "h": 16.96
+        }
+      ]
+    },
+    "201302_frame_000032.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 161.7,
+          "y": 70.49,
+          "w": 12.6,
+          "h": 18.02
+        }
+      ]
+    },
+    "201302_frame_000033.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 164.68,
+          "y": 56.46,
+          "w": 13.65,
+          "h": 19.08
+        }
+      ]
+    },
+    "201302_frame_000034.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 161.65,
+          "y": 54.46,
+          "w": 14.7,
+          "h": 19.08
+        }
+      ]
+    },
+    "201302_frame_000035.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 169.62,
+          "y": 52.4,
+          "w": 15.75,
+          "h": 21.2
+        }
+      ]
+    },
+    "201302_frame_000036.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 163.6,
+          "y": 49.34,
+          "w": 16.8,
+          "h": 23.32
+        }
+      ]
+    },
+    "201302_frame_000037.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 162.6,
+          "y": 56.31,
+          "w": 16.8,
+          "h": 24.38
+        }
+      ]
+    },
+    "201302_frame_000038.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 164.57,
+          "y": 57.25,
+          "w": 17.85,
+          "h": 26.5
+        }
+      ]
+    },
+    "201302_frame_000039.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 174.57,
+          "y": 62.22,
+          "w": 17.85,
+          "h": 27.56
+        }
+      ]
+    },
+    "201302_frame_000040.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 174.55,
+          "y": 70.19,
+          "w": 18.9,
+          "h": 28.62
+        }
+      ]
+    },
+    "201302_frame_000041.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 177.55,
+          "y": 59.12,
+          "w": 19.67,
+          "h": 28.15
+        }
+      ]
+    },
+    "201302_frame_000042.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 192.45,
+          "y": 65.07,
+          "w": 23.1,
+          "h": 32.86
+        }
+      ]
+    },
+    "201302_frame_000043.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 195.4,
+          "y": 72.95,
+          "w": 25.2,
+          "h": 37.1
+        }
+      ]
+    },
+    "201302_frame_000044.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 205.32,
+          "y": 56.77,
+          "w": 28.35,
+          "h": 43.46
+        }
+      ]
+    },
+    "201302_frame_000045.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 257.05,
+          "y": 29.41,
+          "w": 39.9,
+          "h": 56.18
+        }
+      ]
+    },
+    "201302_frame_000046.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201302_frame_000047.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 0.2,
+          "y": 52.46,
+          "w": 9.68,
+          "h": 13.62
+        }
+      ]
+    },
+    "201302_frame_000048.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 42.7,
+          "y": 39.6,
+          "w": 10.6,
+          "h": 9.8
+        }
+      ]
+    },
+    "201302_frame_000049.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 88.88,
+          "y": 40.35,
+          "w": 9.38,
+          "h": 14.22
+        }
+      ]
+    },
+    "201302_frame_000050.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 115.51,
+          "y": 63.05,
+          "w": 8.47,
+          "h": 11.5
+        }
+      ]
+    },
+    "201302_frame_000051.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 130.7,
+          "y": 52.6,
+          "w": 10.6,
+          "h": 12.8
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 114.7,
+          "y": 55.6,
+          "w": 7.6,
+          "h": 6.8
+        }
+      ]
+    },
+    "201302_frame_000052.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 134.7,
+          "y": 54.58,
+          "w": 11.6,
+          "h": 14.84
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 120.76557377049181,
+          "y": 59.6,
+          "w": 5.889407313997495,
+          "h": 7.300000000000004
+        }
+      ]
+    },
+    "201302_frame_000053.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 149.7,
+          "y": 59.58,
+          "w": 10.6,
+          "h": 14.84
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 134.7,
+          "y": 63.6,
+          "w": 6.6,
+          "h": 7.8
+        }
+      ]
+    },
+    "201302_frame_000054.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 154.25,
+          "y": 61.54,
+          "w": 9.38,
+          "h": 13.92
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 138.81,
+          "y": 66.38,
+          "w": 4.24,
+          "h": 6.05
+        }
+      ]
+    },
+    "201302_frame_000055.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 152.68,
+          "y": 59.52,
+          "w": 13.65,
+          "h": 16.96
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 136.7,
+          "y": 64.6,
+          "w": 7.6,
+          "h": 7.8
+        }
+      ]
+    },
+    "201302_frame_000056.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 152.7,
+          "y": 61.52,
+          "w": 12.6,
+          "h": 16.96
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 135.7,
+          "y": 67.6,
+          "w": 6.6,
+          "h": 7.8
+        }
+      ]
+    },
+    "201302_frame_000057.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 163.7,
+          "y": 58.52,
+          "w": 12.6,
+          "h": 16.96
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 144.7,
+          "y": 63.6,
+          "w": 7.6,
+          "h": 8.8
+        }
+      ]
+    },
+    "201302_frame_000058.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 165.65,
+          "y": 47.43,
+          "w": 14.7,
+          "h": 20.14
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 145.7,
+          "y": 54.6,
+          "w": 9.6,
+          "h": 7.8
+        }
+      ]
+    },
+    "201302_frame_000059.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 176.68,
+          "y": 61.43,
+          "w": 13.65,
+          "h": 20.14
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 155.7,
+          "y": 68.6,
+          "w": 7.6,
+          "h": 7.8
+        }
+      ]
+    },
+    "201302_frame_000060.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 183.62,
+          "y": 42.37,
+          "w": 15.75,
+          "h": 22.26
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 159.7,
+          "y": 49.6,
+          "w": 7.6,
+          "h": 9.8
+        }
+      ]
+    },
+    "201302_frame_000061.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 192.6,
+          "y": 50.34,
+          "w": 16.8,
+          "h": 23.32
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 164.7,
+          "y": 57.6,
+          "w": 6.6,
+          "h": 8.8
+        }
+      ]
+    },
+    "201302_frame_000062.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 204.53,
+          "y": 31.25,
+          "w": 19.95,
+          "h": 26.5
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 171.7,
+          "y": 39.6,
+          "w": 8.6,
+          "h": 9.8
+        }
+      ]
+    },
+    "201302_frame_000063.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 214.5,
+          "y": 32.16,
+          "w": 21,
+          "h": 29.68
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 175.7,
+          "y": 43.6,
+          "w": 7.6,
+          "h": 10.8
+        }
+      ]
+    },
+    "201302_frame_000064.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 219.45,
+          "y": 42.1,
+          "w": 23.1,
+          "h": 31.8
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 174.7,
+          "y": 54.6,
+          "w": 8.6,
+          "h": 9.8
+        }
+      ]
+    },
+    "201302_frame_000065.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 236.35,
+          "y": 22.95,
+          "w": 27.3,
+          "h": 37.1
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 180.7,
+          "y": 37.6,
+          "w": 8.6,
+          "h": 10.8
+        }
+      ]
+    },
+    "201302_frame_000066.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 241.3,
+          "y": 46.95,
+          "w": 29.4,
+          "h": 37.1
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 177.7,
+          "y": 63.6,
+          "w": 7.6,
+          "h": 8.8
+        }
+      ]
+    },
+    "201302_frame_000067.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 231.28,
+          "y": 24.77,
+          "w": 30.45,
+          "h": 43.46
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 161.7,
+          "y": 43.6,
+          "w": 8.6,
+          "h": 10.8
+        }
+      ]
+    },
+    "201302_frame_000068.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 256.15,
+          "y": 2.5,
+          "w": 35.7,
+          "h": 53
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 167.29999999999998,
+          "y": 28.000554854981083,
+          "w": 9.145018915510718,
+          "h": 11.534110970996224
+        }
+      ]
+    },
+    "201302_frame_000069.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 272.59,
+          "y": 6.15,
+          "w": 35.11,
+          "h": 60.23
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 164.84,
+          "y": 34.91,
+          "w": 7.26,
+          "h": 10.9
+        }
+      ]
+    },
+    "201302_frame_000070.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 4,
+          "class_name": "sign_go_straight",
+          "x": 291.3,
+          "y": 0,
+          "w": 28.7,
+          "h": 63.8
+        },
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 157.5309079445145,
+          "y": 25.967667087011346,
+          "w": 10.889092055485492,
+          "h": 11.512332912988658
+        }
+      ]
+    },
+    "201302_frame_000071.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 155.46,
+          "y": 45.2,
+          "w": 6.36,
+          "h": 9.68
+        }
+      ]
+    },
+    "201302_frame_000072.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 158.7,
+          "y": 58.6,
+          "w": 8.6,
+          "h": 10.8
+        }
+      ]
+    },
+    "201302_frame_000073.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 164.7,
+          "y": 47.6,
+          "w": 9.6,
+          "h": 11.8
+        }
+      ]
+    },
+    "201302_frame_000074.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 165.7,
+          "y": 46.6,
+          "w": 9.6,
+          "h": 11.8
+        }
+      ]
+    },
+    "201302_frame_000075.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 176.7,
+          "y": 36.58,
+          "w": 10.6,
+          "h": 14.84
+        }
+      ]
+    },
+    "201302_frame_000076.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 177.7,
+          "y": 57.6,
+          "w": 10.6,
+          "h": 12.8
+        }
+      ]
+    },
+    "201302_frame_000077.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 181.7,
+          "y": 55.6,
+          "w": 10.6,
+          "h": 12.8
+        }
+      ]
+    },
+    "201302_frame_000078.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 179.37,
+          "y": 57.91,
+          "w": 9.08,
+          "h": 11.8
+        }
+      ]
+    },
+    "201302_frame_000079.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 176.7,
+          "y": 49.6,
+          "w": 10.6,
+          "h": 13.8
+        }
+      ]
+    },
+    "201302_frame_000080.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 167.7,
+          "y": 58.58,
+          "w": 11.6,
+          "h": 14.84
+        }
+      ]
+    },
+    "201302_frame_000081.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 171.7,
+          "y": 51.55,
+          "w": 11.6,
+          "h": 15.9
+        }
+      ]
+    },
+    "201302_frame_000082.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 167.7,
+          "y": 51.55,
+          "w": 11.6,
+          "h": 15.9
+        }
+      ]
+    },
+    "201302_frame_000083.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 164.7,
+          "y": 47.49,
+          "w": 12.6,
+          "h": 18.02
+        }
+      ]
+    },
+    "201302_frame_000084.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 158.68,
+          "y": 47.49,
+          "w": 13.65,
+          "h": 18.02
+        }
+      ]
+    },
+    "201302_frame_000085.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 168.17,
+          "y": 40.66,
+          "w": 11.8,
+          "h": 17.86
+        }
+      ]
+    },
+    "201302_frame_000086.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 159.6,
+          "y": 43.4,
+          "w": 16.8,
+          "h": 21.2
+        }
+      ]
+    },
+    "201302_frame_000087.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 152.6,
+          "y": 36.34,
+          "w": 16.8,
+          "h": 23.32
+        }
+      ]
+    },
+    "201302_frame_000088.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 166.6,
+          "y": 44.31,
+          "w": 16.8,
+          "h": 24.38
+        }
+      ]
+    },
+    "201302_frame_000089.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 173.6,
+          "y": 42.28,
+          "w": 16.8,
+          "h": 25.44
+        }
+      ]
+    },
+    "201302_frame_000090.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 183.53,
+          "y": 31.16,
+          "w": 19.95,
+          "h": 29.68
+        }
+      ]
+    },
+    "201302_frame_000091.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 185.53,
+          "y": 38.16,
+          "w": 19.95,
+          "h": 29.68
+        }
+      ]
+    },
+    "201302_frame_000092.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 200.47,
+          "y": 30.07,
+          "w": 22.05,
+          "h": 32.86
+        }
+      ]
+    },
+    "201302_frame_000093.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 196.43,
+          "y": 20.95,
+          "w": 24.15,
+          "h": 37.1
+        }
+      ]
+    },
+    "201302_frame_000094.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 197.43,
+          "y": 38.98,
+          "w": 24.15,
+          "h": 36.04
+        }
+      ]
+    },
+    "201302_frame_000095.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 216.32,
+          "y": 21.83,
+          "w": 28.35,
+          "h": 41.34
+        }
+      ]
+    },
+    "201302_frame_000096.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 212.32,
+          "y": 33.8,
+          "w": 28.35,
+          "h": 42.4
+        }
+      ]
+    },
+    "201302_frame_000097.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 2,
+          "class_name": "sign_turn_left",
+          "x": 255.07,
+          "y": 23.38,
+          "w": 38.85,
+          "h": 57.24
+        }
+      ]
+    },
+    "201302_frame_000098.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201302_frame_000099.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 5,
+          "class_name": "sign_no_entry",
+          "x": 1.2,
+          "y": 41.2,
+          "w": 10.6,
+          "h": 18.6
+        }
+      ]
+    },
+    "201302_frame_000100.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 5,
+          "class_name": "sign_no_entry",
+          "x": 103.2,
+          "y": 39.2,
+          "w": 9.6,
+          "h": 16.6
+        }
+      ]
+    },
+    "201302_frame_000101.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 5,
+          "class_name": "sign_no_entry",
+          "x": 106.2,
+          "y": 64.2,
+          "w": 11.6,
+          "h": 16.6
+        }
+      ]
+    },
+    "201302_frame_000102.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 5,
+          "class_name": "sign_no_entry",
+          "x": 105.2,
+          "y": 71.2,
+          "w": 12.6,
+          "h": 18.6
+        }
+      ]
+    },
+    "201302_frame_000103.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 5,
+          "class_name": "sign_no_entry",
+          "x": 121.2,
+          "y": 63.2,
+          "w": 12.6,
+          "h": 18.6
+        }
+      ]
+    },
+    "201302_frame_000104.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 5,
+          "class_name": "sign_no_entry",
+          "x": 126.2,
+          "y": 68.2,
+          "w": 13.6,
+          "h": 20.6
+        }
+      ]
+    },
+    "201302_frame_000105.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 5,
+          "class_name": "sign_no_entry",
+          "x": 119.75,
+          "y": 65.78,
+          "w": 14.22,
+          "h": 20.58
+        }
+      ]
+    },
+    "201302_frame_000106.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 5,
+          "class_name": "sign_no_entry",
+          "x": 135.2,
+          "y": 66.16,
+          "w": 15.6,
+          "h": 22.68
+        }
+      ]
+    },
+    "201302_frame_000107.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 5,
+          "class_name": "sign_no_entry",
+          "x": 142.2,
+          "y": 60.08,
+          "w": 15.6,
+          "h": 24.84
+        }
+      ]
+    },
+    "201302_frame_000108.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 5,
+          "class_name": "sign_no_entry",
+          "x": 158.2,
+          "y": 55,
+          "w": 16.6,
+          "h": 27
+        }
+      ]
+    },
+    "201302_frame_000109.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 5,
+          "class_name": "sign_no_entry",
+          "x": 198.2,
+          "y": 50.88,
+          "w": 19.6,
+          "h": 30.24
+        }
+      ]
+    },
+    "201302_frame_000110.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 5,
+          "class_name": "sign_no_entry",
+          "x": 243.96,
+          "y": 51.6,
+          "w": 28.08,
+          "h": 37.8
+        }
+      ]
+    },
+    "201302_frame_000111.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 5,
+          "class_name": "sign_no_entry",
+          "x": 284.92,
+          "y": 46.44,
+          "w": 29.16,
+          "h": 42.12
+        }
+      ]
+    },
+    "201302_frame_000112.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 0,
+          "y": 74.6,
+          "w": 4.3,
+          "h": 8.8
+        }
+      ]
+    },
+    "201302_frame_000113.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 5.7,
+          "y": 75.6,
+          "w": 4.6,
+          "h": 6.8
+        }
+      ]
+    },
+    "201302_frame_000114.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 20.7,
+          "y": 76.6,
+          "w": 3.6,
+          "h": 5.8
+        }
+      ]
+    },
+    "201302_frame_000115.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 27.7,
+          "y": 76.6,
+          "w": 9.6,
+          "h": 8.8
+        }
+      ]
+    },
+    "201302_frame_000116.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 54.7,
+          "y": 70.6,
+          "w": 9.6,
+          "h": 7.8
+        },
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 95.7,
+          "y": 70.6,
+          "w": 4.6,
+          "h": 5.8
+        }
+      ]
+    },
+    "201302_frame_000117.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 59.7,
+          "y": 60.6,
+          "w": 10.6,
+          "h": 10.8
+        },
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 101.7,
+          "y": 61.6,
+          "w": 4.6,
+          "h": 7.8
+        }
+      ]
+    },
+    "201302_frame_000118.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 92.7,
+          "y": 69.6,
+          "w": 10.6,
+          "h": 11.8
+        },
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 128.7,
+          "y": 70.6,
+          "w": 5.6,
+          "h": 7.8
+        }
+      ]
+    },
+    "201302_frame_000119.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 122.67,
+          "y": 52.6,
+          "w": 13.65,
+          "h": 12.8
+        },
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 159.7,
+          "y": 53.6,
+          "w": 6.6,
+          "h": 10.8
+        }
+      ]
+    },
+    "201302_frame_000120.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 137.68,
+          "y": 47.6,
+          "w": 13.65,
+          "h": 13.8
+        },
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 175.7,
+          "y": 48.6,
+          "w": 5.6,
+          "h": 10.8
+        }
+      ]
+    },
+    "201302_frame_000121.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 149.41,
+          "y": 57.3,
+          "w": 9.08,
+          "h": 13.01
+        }
+      ]
+    },
+    "201302_frame_000122.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 152.65,
+          "y": 53.49,
+          "w": 14.7,
+          "h": 18.02
+        },
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 194.7,
+          "y": 56.6,
+          "w": 7.6,
+          "h": 10.8
+        }
+      ]
+    },
+    "201302_frame_000123.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 177.25,
+          "y": 46.71,
+          "w": 9.99,
+          "h": 13.62
+        }
+      ]
+    },
+    "201302_frame_000124.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 186.68,
+          "y": 57.52,
+          "w": 13.65,
+          "h": 16.96
+        },
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 235.7,
+          "y": 62.6,
+          "w": 7.6,
+          "h": 9.8
+        }
+      ]
+    },
+    "201302_frame_000125.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 207.65,
+          "y": 44.43,
+          "w": 14.7,
+          "h": 20.14
+        },
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 265.7,
+          "y": 50.6,
+          "w": 7.6,
+          "h": 8.8
+        }
+      ]
+    },
+    "201302_frame_000126.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 204.6,
+          "y": 44.43,
+          "w": 16.8,
+          "h": 20.14
+        },
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 263.7,
+          "y": 48.6,
+          "w": 8.6,
+          "h": 12.8
+        }
+      ]
+    },
+    "201302_frame_000127.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 199.62,
+          "y": 56.49,
+          "w": 15.75,
+          "h": 18.02
+        },
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 257.7,
+          "y": 61.6,
+          "w": 8.6,
+          "h": 10.8
+        }
+      ]
+    },
+    "201302_frame_000128.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 204.79,
+          "y": 50.64,
+          "w": 12.71,
+          "h": 20.88
+        },
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 264.11,
+          "y": 51.85,
+          "w": 10.59,
+          "h": 19.67
+        }
+      ]
+    },
+    "201302_frame_000129.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 207.65,
+          "y": 51.4,
+          "w": 14.7,
+          "h": 21.2
+        },
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 271.7,
+          "y": 56.58,
+          "w": 11.6,
+          "h": 14.84
+        }
+      ]
+    },
+    "201302_frame_000130.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 230.6,
+          "y": 43.4,
+          "w": 16.8,
+          "h": 21.2
+        },
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 303.7,
+          "y": 50.52,
+          "w": 10.6,
+          "h": 16.96
+        }
+      ]
+    },
+    "201302_frame_000131.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 231.42,
+          "y": 35.21,
+          "w": 16.34,
+          "h": 25.42
+        },
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 304.67,
+          "y": 42.77,
+          "w": 12.11,
+          "h": 22.4
+        }
+      ]
+    },
+    "201302_frame_000132.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 234.53,
+          "y": 36.16,
+          "w": 19.95,
+          "h": 29.68
+        },
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 310.7,
+          "y": 47.31,
+          "w": 9.3,
+          "h": 24.38
+        }
+      ]
+    },
+    "201302_frame_000133.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 252.45,
+          "y": 26.01,
+          "w": 23.1,
+          "h": 34.98
+        }
+      ]
+    },
+    "201302_frame_000134.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 281.43,
+          "y": 23.83,
+          "w": 24.15,
+          "h": 41.34
+        }
+      ]
+    },
+    "201302_frame_000135.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201302_frame_000136.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201302_frame_000137.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201302_frame_000138.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201302_frame_000139.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201302_frame_000140.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201302_frame_000141.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201302_frame_000142.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201302_frame_000143.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201302_frame_000144.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201302_frame_000145.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201302_frame_000146.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201302_frame_000147.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201302_frame_000148.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201302_frame_000149.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201302_frame_000150.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201302_frame_000151.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201302_frame_000152.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201302_frame_000153.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201302_frame_000154.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201302_frame_000155.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201302_frame_000156.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201302_frame_000157.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201302_frame_000158.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201302_frame_000159.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 237.4,
+          "y": 2.59,
+          "w": 25.2,
+          "h": 49.82
+        }
+      ]
+    },
+    "201302_frame_000160.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 210.55,
+          "y": 50.01,
+          "w": 18.9,
+          "h": 34.98
+        }
+      ]
+    },
+    "201302_frame_000161.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 156.6,
+          "y": 42.19,
+          "w": 16.8,
+          "h": 28.62
+        }
+      ]
+    },
+    "201302_frame_000162.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 147.6,
+          "y": 33.16,
+          "w": 16.8,
+          "h": 29.68
+        }
+      ]
+    },
+    "201302_frame_000163.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 147.89,
+          "y": 42.47,
+          "w": 13.92,
+          "h": 26.94
+        }
+      ]
+    },
+    "201302_frame_000164.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 139.62,
+          "y": 58.22,
+          "w": 15.75,
+          "h": 27.56
+        },
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 252.01,
+          "y": 67.89,
+          "w": 11.8,
+          "h": 13.32
+        }
+      ]
+    },
+    "201302_frame_000165.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 138.81,
+          "y": 65.78,
+          "w": 13.92,
+          "h": 24.82
+        }
+      ]
+    },
+    "201302_frame_000166.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 137.62,
+          "y": 67.25,
+          "w": 15.75,
+          "h": 26.5
+        },
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 248.37,
+          "y": 74.85,
+          "w": 12.11,
+          "h": 14.22
+        }
+      ]
+    },
+    "201302_frame_000167.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 137.6,
+          "y": 65.22,
+          "w": 16.8,
+          "h": 27.56
+        },
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 248.98,
+          "y": 74.55,
+          "w": 10.9,
+          "h": 13.01
+        }
+      ]
+    },
+    "201302_frame_000168.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 135.6,
+          "y": 63.19,
+          "w": 16.8,
+          "h": 28.62
+        },
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 247.16,
+          "y": 71.83,
+          "w": 10.9,
+          "h": 14.83
+        }
+      ]
+    },
+    "201302_frame_000169.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 135.62,
+          "y": 64.22,
+          "w": 15.75,
+          "h": 27.56
+        },
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 247.16,
+          "y": 72.43,
+          "w": 10.29,
+          "h": 13.32
+        }
+      ]
+    },
+    "201302_frame_000170.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 135.62,
+          "y": 65.19,
+          "w": 15.75,
+          "h": 28.62
+        },
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 246.56,
+          "y": 74.85,
+          "w": 9.68,
+          "h": 13.92
+        }
+      ]
+    },
+    "201302_frame_000171.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 134.62,
+          "y": 67.22,
+          "w": 15.75,
+          "h": 27.56
+        },
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 244.14,
+          "y": 75.76,
+          "w": 10.59,
+          "h": 13.01
+        }
+      ]
+    },
+    "201302_frame_000172.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 132.6,
+          "y": 67.22,
+          "w": 16.8,
+          "h": 27.56
+        },
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 242.93,
+          "y": 76.67,
+          "w": 9.99,
+          "h": 12.41
+        }
+      ]
+    },
+    "201302_frame_000173.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 131.6,
+          "y": 69.22,
+          "w": 16.8,
+          "h": 27.56
+        },
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 241.11,
+          "y": 77.88,
+          "w": 12.41,
+          "h": 12.11
+        }
+      ]
+    },
+    "201302_frame_000174.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 132.62,
+          "y": 69.22,
+          "w": 15.75,
+          "h": 27.56
+        }
+      ]
+    },
+    "201302_frame_000175.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 135.6,
+          "y": 66.16,
+          "w": 16.8,
+          "h": 29.68
+        }
+      ]
+    },
+    "201302_frame_000176.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 134.6,
+          "y": 68.19,
+          "w": 16.8,
+          "h": 28.62
+        }
+      ]
+    },
+    "201302_frame_000177.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 135.6,
+          "y": 66.19,
+          "w": 16.8,
+          "h": 28.62
+        }
+      ]
+    },
+    "201302_frame_000178.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 136.6,
+          "y": 69.22,
+          "w": 16.8,
+          "h": 27.56
+        }
+      ]
+    },
+    "201302_frame_000179.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 137.6,
+          "y": 71.22,
+          "w": 16.8,
+          "h": 27.56
+        }
+      ]
+    },
+    "201302_frame_000180.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 137.6,
+          "y": 71.22,
+          "w": 16.8,
+          "h": 27.56
+        }
+      ]
+    },
+    "201302_frame_000181.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 138.6,
+          "y": 71.19,
+          "w": 16.8,
+          "h": 28.62
+        }
+      ]
+    },
+    "201302_frame_000182.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 139.62,
+          "y": 72.19,
+          "w": 15.75,
+          "h": 28.62
+        }
+      ]
+    },
+    "201302_frame_000183.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 140.62,
+          "y": 73.22,
+          "w": 15.75,
+          "h": 27.56
+        }
+      ]
+    },
+    "201302_frame_000184.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 139.6,
+          "y": 73.22,
+          "w": 16.8,
+          "h": 27.56
+        }
+      ]
+    },
+    "201302_frame_000185.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 139.62,
+          "y": 74.22,
+          "w": 15.75,
+          "h": 27.56
+        }
+      ]
+    },
+    "201302_frame_000186.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 138.6,
+          "y": 75.22,
+          "w": 16.8,
+          "h": 27.56
+        }
+      ]
+    },
+    "201302_frame_000187.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 138.62,
+          "y": 75.22,
+          "w": 15.75,
+          "h": 27.56
+        }
+      ]
+    },
+    "201302_frame_000188.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 138.6,
+          "y": 75.19,
+          "w": 16.8,
+          "h": 28.62
+        }
+      ]
+    },
+    "201302_frame_000189.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 138.6,
+          "y": 76.22,
+          "w": 16.8,
+          "h": 27.56
+        }
+      ]
+    },
+    "201302_frame_000190.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 138.6,
+          "y": 78.22,
+          "w": 16.8,
+          "h": 27.56
+        }
+      ]
+    },
+    "201302_frame_000191.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 138.6,
+          "y": 79.25,
+          "w": 16.8,
+          "h": 26.5
+        }
+      ]
+    },
+    "201302_frame_000192.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 138.6,
+          "y": 79.22,
+          "w": 16.8,
+          "h": 27.56
+        }
+      ]
+    },
+    "201302_frame_000193.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 138.6,
+          "y": 79.22,
+          "w": 16.8,
+          "h": 27.56
+        }
+      ]
+    },
+    "201302_frame_000194.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 138.55,
+          "y": 79.22,
+          "w": 18.9,
+          "h": 27.56
+        }
+      ]
+    },
+    "201302_frame_000195.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 139.62,
+          "y": 78.22,
+          "w": 15.75,
+          "h": 27.56
+        }
+      ]
+    },
+    "201302_frame_000196.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 139.62,
+          "y": 77.19,
+          "w": 15.75,
+          "h": 28.62
+        }
+      ]
+    },
+    "201302_frame_000197.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 142.6,
+          "y": 76.22,
+          "w": 16.8,
+          "h": 27.56
+        }
+      ]
+    },
+    "201418_frame_000000.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 213.57,
+          "y": 74.19,
+          "w": 17.85,
+          "h": 28.62
+        },
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 284.69,
+          "y": 79.7,
+          "w": 16.04,
+          "h": 23
+        }
+      ]
+    },
+    "201418_frame_000001.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 231.55,
+          "y": 65.13,
+          "w": 18.9,
+          "h": 30.74
+        },
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 309.21,
+          "y": 73.64,
+          "w": 10.79,
+          "h": 24.82
+        }
+      ]
+    },
+    "201418_frame_000002.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 245.47,
+          "y": 68.07,
+          "w": 22.05,
+          "h": 32.86
+        }
+      ]
+    },
+    "201418_frame_000003.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 246.45,
+          "y": 59.01,
+          "w": 23.1,
+          "h": 34.98
+        }
+      ]
+    },
+    "201418_frame_000004.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 241.47,
+          "y": 68.01,
+          "w": 22.05,
+          "h": 34.98
+        }
+      ]
+    },
+    "201418_frame_000005.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 253.43,
+          "y": 70.95,
+          "w": 24.15,
+          "h": 37.1
+        }
+      ]
+    },
+    "201418_frame_000006.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 258.4,
+          "y": 64.86,
+          "w": 25.2,
+          "h": 40.28
+        }
+      ]
+    },
+    "201418_frame_000007.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 284.4,
+          "y": 63.71,
+          "w": 25.2,
+          "h": 45.58
+        }
+      ]
+    },
+    "201418_frame_000008.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 313.7,
+          "y": 62.92,
+          "w": 6.3,
+          "h": 38.16
+        }
+      ]
+    },
+    "201418_frame_000009.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201418_frame_000010.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201418_frame_000011.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201418_frame_000012.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201418_frame_000013.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201418_frame_000014.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201418_frame_000015.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201418_frame_000016.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201418_frame_000017.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201418_frame_000018.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201418_frame_000019.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201418_frame_000020.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201418_frame_000021.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 273.45,
+          "y": 56.34,
+          "w": 23.1,
+          "h": 23.32
+        }
+      ]
+    },
+    "201418_frame_000022.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 225.55,
+          "y": 62.22,
+          "w": 18.9,
+          "h": 27.56
+        }
+      ]
+    },
+    "201418_frame_000023.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 201.62,
+          "y": 69.25,
+          "w": 15.75,
+          "h": 26.5
+        }
+      ]
+    },
+    "201418_frame_000024.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 199.62,
+          "y": 78.28,
+          "w": 15.75,
+          "h": 25.44
+        }
+      ]
+    },
+    "201418_frame_000025.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 204.6,
+          "y": 80.28,
+          "w": 16.8,
+          "h": 25.44
+        }
+      ]
+    },
+    "201418_frame_000026.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 204.57,
+          "y": 80.25,
+          "w": 17.85,
+          "h": 26.5
+        }
+      ]
+    },
+    "201418_frame_000027.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 204.57,
+          "y": 81.28,
+          "w": 17.85,
+          "h": 25.44
+        }
+      ]
+    },
+    "201418_frame_000028.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 207.6,
+          "y": 79.25,
+          "w": 16.8,
+          "h": 26.5
+        }
+      ]
+    },
+    "201418_frame_000029.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 209.57,
+          "y": 79.22,
+          "w": 17.85,
+          "h": 27.56
+        }
+      ]
+    },
+    "201418_frame_000030.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 222.57,
+          "y": 77.16,
+          "w": 17.85,
+          "h": 29.68
+        }
+      ]
+    },
+    "201418_frame_000031.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 223.5,
+          "y": 70.1,
+          "w": 21,
+          "h": 31.8
+        }
+      ]
+    },
+    "201418_frame_000032.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 227.47,
+          "y": 67.04,
+          "w": 22.05,
+          "h": 33.92
+        }
+      ]
+    },
+    "201418_frame_000033.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 241.72,
+          "y": 59.12,
+          "w": 24.21,
+          "h": 37.53
+        }
+      ]
+    },
+    "201418_frame_000034.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 255.38,
+          "y": 45.83,
+          "w": 26.25,
+          "h": 41.34
+        }
+      ]
+    },
+    "201418_frame_000035.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 284.35,
+          "y": 53.59,
+          "w": 27.3,
+          "h": 49.82
+        }
+      ]
+    },
+    "201418_frame_000036.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201418_frame_000037.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201418_frame_000038.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201418_frame_000039.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201418_frame_000040.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201418_frame_000041.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201418_frame_000042.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201418_frame_000043.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201418_frame_000044.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201418_frame_000045.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201418_frame_000046.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201418_frame_000047.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201418_frame_000048.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201418_frame_000049.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 286.7,
+          "y": 55.6,
+          "w": 11.6,
+          "h": 11.8
+        }
+      ]
+    },
+    "201418_frame_000050.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 241.7,
+          "y": 62.6,
+          "w": 10.6,
+          "h": 12.8
+        }
+      ]
+    },
+    "201418_frame_000051.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 221.7,
+          "y": 65.6,
+          "w": 11.6,
+          "h": 12.8
+        }
+      ]
+    },
+    "201418_frame_000052.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 203.7,
+          "y": 72.6,
+          "w": 10.6,
+          "h": 12.8
+        }
+      ]
+    },
+    "201418_frame_000053.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 211.7,
+          "y": 74.6,
+          "w": 11.6,
+          "h": 13.8
+        }
+      ]
+    },
+    "201418_frame_000054.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 195.7,
+          "y": 64.58,
+          "w": 11.6,
+          "h": 14.84
+        }
+      ]
+    },
+    "201418_frame_000055.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 194.7,
+          "y": 47.58,
+          "w": 12.6,
+          "h": 14.84
+        }
+      ]
+    },
+    "201418_frame_000056.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 182.68,
+          "y": 57.55,
+          "w": 13.65,
+          "h": 15.9
+        }
+      ]
+    },
+    "201418_frame_000057.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 176.7,
+          "y": 63.52,
+          "w": 12.6,
+          "h": 16.96
+        }
+      ]
+    },
+    "201418_frame_000058.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 190.68,
+          "y": 62.49,
+          "w": 13.65,
+          "h": 18.02
+        }
+      ]
+    },
+    "201418_frame_000059.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 192.68,
+          "y": 53.37,
+          "w": 13.65,
+          "h": 22.26
+        }
+      ]
+    },
+    "201418_frame_000060.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 191.68,
+          "y": 63.4,
+          "w": 13.65,
+          "h": 21.2
+        }
+      ]
+    },
+    "201418_frame_000061.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 201.57,
+          "y": 24.22,
+          "w": 17.85,
+          "h": 27.56
+        }
+      ]
+    },
+    "201418_frame_000062.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 194.53,
+          "y": 32.22,
+          "w": 19.95,
+          "h": 27.56
+        }
+      ]
+    },
+    "201418_frame_000063.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 198.57,
+          "y": 36.13,
+          "w": 17.85,
+          "h": 30.74
+        }
+      ]
+    },
+    "201418_frame_000064.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 210.5,
+          "y": 35.13,
+          "w": 21,
+          "h": 30.74
+        }
+      ]
+    },
+    "201418_frame_000065.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 231.43,
+          "y": 35.01,
+          "w": 24.15,
+          "h": 34.98
+        }
+      ]
+    },
+    "201418_frame_000066.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 235.35,
+          "y": 24.89,
+          "w": 27.3,
+          "h": 39.22
+        }
+      ]
+    },
+    "201418_frame_000067.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 248.3,
+          "y": 8.71,
+          "w": 29.4,
+          "h": 45.58
+        }
+      ]
+    },
+    "201418_frame_000068.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 236.27,
+          "y": 11.9,
+          "w": 27.84,
+          "h": 44.19
+        }
+      ]
+    },
+    "201418_frame_000069.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 239.2,
+          "y": 0,
+          "w": 33.6,
+          "h": 46.35
+        }
+      ]
+    },
+    "201418_frame_000070.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 282.25,
+          "y": 9.26,
+          "w": 31.5,
+          "h": 61.48
+        }
+      ]
+    },
+    "201418_frame_000071.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201418_frame_000072.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201418_frame_000073.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201418_frame_000074.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201418_frame_000075.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201418_frame_000076.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201418_frame_000077.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201418_frame_000078.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201418_frame_000079.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201418_frame_000080.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201418_frame_000081.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": []
+    },
+    "201418_frame_000082.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 242.5814627994956,
+          "y": 20.389407313997477,
+          "w": 6.718537200504386,
+          "h": 15.274148802017653
+        }
+      ]
+    },
+    "201418_frame_000083.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 232.1464060529634,
+          "y": 23.72114754098361,
+          "w": 10.13972257250947,
+          "h": 20.504741488020173
+        }
+      ]
+    },
+    "201418_frame_000084.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 254.39735182849935,
+          "y": 38.85616645649433,
+          "w": 6.902648171500658,
+          "h": 20.287667087011343
+        }
+      ]
+    },
+    "201418_frame_000085.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 266.7,
+          "y": 25.34,
+          "w": 10.6,
+          "h": 23.32
+        }
+      ]
+    },
+    "201418_frame_000086.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 275.7,
+          "y": 53.55,
+          "w": 9.6,
+          "h": 15.9
+        }
+      ]
+    },
+    "201418_frame_000087.jpg": {
+      "width": 320,
+      "height": 240,
+      "reviewed": true,
+      "boxes": [
+        {
+          "class_id": 3,
+          "class_name": "sign_turn_right",
+          "x": 244.7,
+          "y": 32.28,
+          "w": 11.6,
+          "h": 25.44
+        }
+      ]
+    }
+  }
+}

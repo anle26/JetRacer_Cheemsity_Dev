@@ -1,0 +1,67 @@
+{
+  "mode": "lidar_only",
+  "description": "Cau hinh Bai 2 - SENSE (Thuan LiDAR 2D, JetRacer FA2026 Smart City)",
+  "lidar": {
+    "source": "udp",
+    "udp_host": "127.0.0.1",
+    "udp_port": 5005,
+    "cmd_vel_port": 5006,
+    "scan_topic": "/scan",
+    "odom_topic": "/odom_ekf",
+    "odom_fallback_topic": "/odom",
+    "port": "/dev/ttyUSB0",
+    "baudrate": 115200,
+    "angle_offset_deg": 0.0,
+    "invert_angle": false,
+    "min_range_m": 0.12,
+    "max_range_m": 4.0,
+    "canonical_beams": 180,
+    "archive_beams": 360,
+    "front_cone_deg": [-35.0, 35.0],
+    "left_cone_deg": [35.0, 105.0],
+    "right_cone_deg": [-105.0, -35.0],
+    "stop_dist_m": 0.24,
+    "avoid_dist_m": 0.72,
+    "corridor_wall_target_m": 0.26
+  },
+  "vehicle_geometry": {
+    "length_m": 0.25,
+    "width_m": 0.16,
+    "wheelbase_m": 0.165,
+    "max_steer_deg": 35.0,
+    "lidar_x_offset_m": 0.0,
+    "lidar_height_m": 0.15
+  },
+  "sensor_profile": {
+    "calibrated": false,
+    "vehicle_id": "unknown",
+    "measured_hz": 0.0,
+    "raw_beam_count": 0,
+    "range_noise_std_m": 0.015,
+    "dropout_rate": 0.02,
+    "range_bias_m": 0.0,
+    "notes": "Chay tools/check_lidar_calib.py --save-config tren xe that de dien thong so do thuc te."
+  },
+  "collection": {
+    "out_dir": "02_SENSE/data",
+    "maps_dir": "02_SENSE/data/maps",
+    "max_linear_vel_mps": 0.45,
+    "max_angular_vel_radps": 2.2,
+    "steering_deadzone": 0.06,
+    "throttle_deadzone": 0.06,
+    "steering_expo": 0.40,
+    "steering_max": 0.85,
+    "throttle_min": 0.12,
+    "throttle_max": 0.32
+  },
+  "dark_zone": {
+    "mean_luma_thresh": 45.0,
+    "hysteresis_frames": 5,
+    "fallback_mode": "lidar_corridor_centering",
+    "max_throttle": 0.16
+  },
+  "low_obstacle_camera": {
+    "enabled": false,
+    "note": "BTC thong bao Bai 2 SENSE chi dung LiDAR."
+  }
+}

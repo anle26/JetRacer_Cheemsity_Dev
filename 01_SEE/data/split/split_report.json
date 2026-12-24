@@ -1,0 +1,45 @@
+{
+  "train_sessions": [
+    "201007",
+    "201418"
+  ],
+  "val_sessions": [
+    "201302"
+  ],
+  "static_keep_stride": 5,
+  "oversample_classes": {
+    "sign_no_entry": 3,
+    "tl_red": 2,
+    "tl_green": 2
+  },
+  "train": {
+    "images": 522,
+    "unique_images": 349,
+    "empty": 93,
+    "oversampled": 173,
+    "dropped_static": 88,
+    "boxes": {
+      "tl_red": 100,
+      "tl_green": 88,
+      "sign_go_straight": 69,
+      "sign_turn_left": 111,
+      "sign_no_entry": 54,
+      "sign_turn_right": 92
+    }
+  },
+  "val": {
+    "images": 198,
+    "unique_images": 198,
+    "empty": 29,
+    "oversampled": 0,
+    "dropped_static": 25,
+    "boxes": {
+      "tl_red": 15,
+      "tl_green": 7,
+      "sign_go_straight": 48,
+      "sign_turn_left": 95,
+      "sign_no_entry": 13,
+      "sign_turn_right": 52
+    }
+  }
+}

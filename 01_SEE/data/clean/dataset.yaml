@@ -1,0 +1,15 @@
+path: .
+train: images
+val: images  # Khuyen nghi tach rieng session (vd 201007+201418 train, 201302 val) khi train chinh thuc
+nc: 10
+names:
+  0: sign_stop
+  1: sign_speed_limit
+  2: sign_turn_left
+  3: sign_turn_right
+  4: sign_go_straight
+  5: sign_no_entry
+  6: sign_pedestrian
+  7: tl_red
+  8: tl_yellow
+  9: tl_green

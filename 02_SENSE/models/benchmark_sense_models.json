@@ -1,0 +1,804 @@
+{
+  "dataset": {
+    "real_train_frames": 3106,
+    "real_val_frames": 1047,
+    "sim_expert_frames": 14673
+  },
+  "models": [
+    {
+      "name": "FTG_v2_Baseline",
+      "arch": "analytical",
+      "params": 0,
+      "size_kb": 0.0,
+      "cv2_ms": 0.0,
+      "real_val": {
+        "real_steer_mae": 0.323,
+        "real_sign_acc_pct": 72.8,
+        "real_jitter": 0.069
+      },
+      "sim_13": {
+        "loop_rate_pct": 100.0,
+        "zero_col_pct": 100.0,
+        "avg_min_cl_m": 0.068,
+        "avg_lap_t_s": 87.0,
+        "avg_step_ms": 1.98,
+        "per_scenario": [
+          {
+            "scenario": "photo_single_loop",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.089,
+            "lap_t_s": 80.4
+          },
+          {
+            "scenario": "photo_layout",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.073,
+            "lap_t_s": 82.0
+          },
+          {
+            "scenario": "clean_outer",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.085,
+            "lap_t_s": 78.0
+          },
+          {
+            "scenario": "cap1_static",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.077,
+            "lap_t_s": 81.0
+          },
+          {
+            "scenario": "cap2_multi",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.092,
+            "lap_t_s": 81.2
+          },
+          {
+            "scenario": "cap3_unseen",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.087,
+            "lap_t_s": 62.6
+          },
+          {
+            "scenario": "dead_end_trap",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.042,
+            "lap_t_s": 116.1
+          },
+          {
+            "scenario": "slalom_narrow",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.054,
+            "lap_t_s": 84.5
+          },
+          {
+            "scenario": "t_junction_deep_deadend",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.081,
+            "lap_t_s": 101.4
+          },
+          {
+            "scenario": "obstacle_blocked_reroute",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.076,
+            "lap_t_s": 96.9
+          },
+          {
+            "scenario": "multi_deadend_maze",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.049,
+            "lap_t_s": 87.8
+          },
+          {
+            "scenario": "l_bend_deadend_map",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.05,
+            "lap_t_s": 107.8
+          },
+          {
+            "scenario": "random_maze_unseen",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.029,
+            "lap_t_s": 70.5
+          }
+        ]
+      },
+      "dr_unseen": {
+        "loop_rate_pct": 100.0,
+        "zero_col_pct": 100.0,
+        "avg_min_cl_m": 0.066,
+        "avg_lap_t_s": 83.5,
+        "avg_step_ms": 2.68,
+        "per_scenario": [
+          {
+            "scenario": "photo_single_loop",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.079,
+            "lap_t_s": 83.4
+          },
+          {
+            "scenario": "cap2_multi",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.065,
+            "lap_t_s": 87.5
+          },
+          {
+            "scenario": "cap3_unseen",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.084,
+            "lap_t_s": 74.6
+          },
+          {
+            "scenario": "slalom_narrow",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.042,
+            "lap_t_s": 103.7
+          },
+          {
+            "scenario": "random_maze_unseen",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.062,
+            "lap_t_s": 68.2
+          }
+        ]
+      }
+    },
+    {
+      "name": "RealBC_Tiny1DCNN",
+      "arch": "cnn1d_tiny",
+      "train_mode": "real_only_bc",
+      "params": 51762,
+      "size_kb": 203.9,
+      "cv2_ms": 0.142,
+      "onnx_diff": 2.384185791015625e-07,
+      "train_loss": 0.0838,
+      "real_val": {
+        "real_steer_mae": 0.173,
+        "real_sign_acc_pct": 90.5,
+        "real_jitter": 0.078
+      },
+      "sim_13": {
+        "loop_rate_pct": 69.2,
+        "zero_col_pct": 100.0,
+        "avg_min_cl_m": 0.055,
+        "avg_lap_t_s": 110.0,
+        "avg_step_ms": 1.68,
+        "per_scenario": [
+          {
+            "scenario": "photo_single_loop",
+            "loop_pct": 0.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.05,
+            "lap_t_s": 185.7
+          },
+          {
+            "scenario": "photo_layout",
+            "loop_pct": 0.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.036,
+            "lap_t_s": 185.7
+          },
+          {
+            "scenario": "clean_outer",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.204,
+            "lap_t_s": 73.6
+          },
+          {
+            "scenario": "cap1_static",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.038,
+            "lap_t_s": 80.5
+          },
+          {
+            "scenario": "cap2_multi",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.066,
+            "lap_t_s": 72.7
+          },
+          {
+            "scenario": "cap3_unseen",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.042,
+            "lap_t_s": 65.2
+          },
+          {
+            "scenario": "dead_end_trap",
+            "loop_pct": 0.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.04,
+            "lap_t_s": 185.7
+          },
+          {
+            "scenario": "slalom_narrow",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.062,
+            "lap_t_s": 74.9
+          },
+          {
+            "scenario": "t_junction_deep_deadend",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.034,
+            "lap_t_s": 91.4
+          },
+          {
+            "scenario": "obstacle_blocked_reroute",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.038,
+            "lap_t_s": 88.5
+          },
+          {
+            "scenario": "multi_deadend_maze",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.053,
+            "lap_t_s": 73.6
+          },
+          {
+            "scenario": "l_bend_deadend_map",
+            "loop_pct": 0.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.034,
+            "lap_t_s": 185.7
+          },
+          {
+            "scenario": "random_maze_unseen",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.023,
+            "lap_t_s": 67.2
+          }
+        ]
+      },
+      "dr_unseen": {
+        "loop_rate_pct": 80.0,
+        "zero_col_pct": 100.0,
+        "avg_min_cl_m": 0.049,
+        "avg_lap_t_s": 102.0,
+        "avg_step_ms": 3.2,
+        "per_scenario": [
+          {
+            "scenario": "photo_single_loop",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.038,
+            "lap_t_s": 96.4
+          },
+          {
+            "scenario": "cap2_multi",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.072,
+            "lap_t_s": 81.2
+          },
+          {
+            "scenario": "cap3_unseen",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.06,
+            "lap_t_s": 69.4
+          },
+          {
+            "scenario": "slalom_narrow",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.051,
+            "lap_t_s": 77.1
+          },
+          {
+            "scenario": "random_maze_unseen",
+            "loop_pct": 0.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.025,
+            "lap_t_s": 185.7
+          }
+        ]
+      }
+    },
+    {
+      "name": "TinyMLP_DAgger",
+      "arch": "mlp_tiny",
+      "onnx_file": "sense_lidar_mlp_tiny.onnx",
+      "train_mode": "hybrid_dagger",
+      "params": 22130,
+      "size_kb": 87.6,
+      "cv2_ms": 0.069,
+      "onnx_diff": 3.5762786865234375e-07,
+      "train_time_s": 116.1,
+      "real_val": {
+        "real_steer_mae": 0.203,
+        "real_sign_acc_pct": 83.7,
+        "real_jitter": 0.063
+      },
+      "sim_13": {
+        "loop_rate_pct": 76.9,
+        "zero_col_pct": 100.0,
+        "avg_min_cl_m": 0.063,
+        "avg_lap_t_s": 116.6,
+        "avg_step_ms": 2.82,
+        "per_scenario": [
+          {
+            "scenario": "photo_single_loop",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.092,
+            "lap_t_s": 79.9
+          },
+          {
+            "scenario": "photo_layout",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.05,
+            "lap_t_s": 147.1
+          },
+          {
+            "scenario": "clean_outer",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.097,
+            "lap_t_s": 78.6
+          },
+          {
+            "scenario": "cap1_static",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.083,
+            "lap_t_s": 80.8
+          },
+          {
+            "scenario": "cap2_multi",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.067,
+            "lap_t_s": 80.9
+          },
+          {
+            "scenario": "cap3_unseen",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.065,
+            "lap_t_s": 73.1
+          },
+          {
+            "scenario": "dead_end_trap",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.043,
+            "lap_t_s": 116.8
+          },
+          {
+            "scenario": "slalom_narrow",
+            "loop_pct": 0.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.024,
+            "lap_t_s": 185.7
+          },
+          {
+            "scenario": "t_junction_deep_deadend",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.065,
+            "lap_t_s": 101.9
+          },
+          {
+            "scenario": "obstacle_blocked_reroute",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.065,
+            "lap_t_s": 98.8
+          },
+          {
+            "scenario": "multi_deadend_maze",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.051,
+            "lap_t_s": 100.8
+          },
+          {
+            "scenario": "l_bend_deadend_map",
+            "loop_pct": 0.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.052,
+            "lap_t_s": 185.7
+          },
+          {
+            "scenario": "random_maze_unseen",
+            "loop_pct": 0.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.06,
+            "lap_t_s": 185.7
+          }
+        ]
+      },
+      "dr_unseen": {
+        "loop_rate_pct": 90.0,
+        "zero_col_pct": 100.0,
+        "avg_min_cl_m": 0.062,
+        "avg_lap_t_s": 104.2,
+        "avg_step_ms": 2.11,
+        "per_scenario": [
+          {
+            "scenario": "photo_single_loop",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.086,
+            "lap_t_s": 83.6
+          },
+          {
+            "scenario": "cap2_multi",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.062,
+            "lap_t_s": 83.1
+          },
+          {
+            "scenario": "cap3_unseen",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.07,
+            "lap_t_s": 73.9
+          },
+          {
+            "scenario": "slalom_narrow",
+            "loop_pct": 50.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.054,
+            "lap_t_s": 135.0
+          },
+          {
+            "scenario": "random_maze_unseen",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.038,
+            "lap_t_s": 145.5
+          }
+        ]
+      }
+    },
+    {
+      "name": "Tiny1DCNN_DAgger",
+      "arch": "cnn1d_tiny",
+      "onnx_file": "sense_lidar_cnn1d_tiny.onnx",
+      "train_mode": "hybrid_dagger",
+      "params": 51762,
+      "size_kb": 203.9,
+      "cv2_ms": 0.194,
+      "onnx_diff": 1.4156103134155273e-07,
+      "train_time_s": 314.7,
+      "real_val": {
+        "real_steer_mae": 0.182,
+        "real_sign_acc_pct": 91.1,
+        "real_jitter": 0.084
+      },
+      "sim_13": {
+        "loop_rate_pct": 100.0,
+        "zero_col_pct": 100.0,
+        "avg_min_cl_m": 0.067,
+        "avg_lap_t_s": 95.3,
+        "avg_step_ms": 1.55,
+        "per_scenario": [
+          {
+            "scenario": "photo_single_loop",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.088,
+            "lap_t_s": 80.5
+          },
+          {
+            "scenario": "photo_layout",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.051,
+            "lap_t_s": 151.1
+          },
+          {
+            "scenario": "clean_outer",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.087,
+            "lap_t_s": 78.0
+          },
+          {
+            "scenario": "cap1_static",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.089,
+            "lap_t_s": 81.2
+          },
+          {
+            "scenario": "cap2_multi",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.095,
+            "lap_t_s": 81.4
+          },
+          {
+            "scenario": "cap3_unseen",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.078,
+            "lap_t_s": 73.9
+          },
+          {
+            "scenario": "dead_end_trap",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.042,
+            "lap_t_s": 115.4
+          },
+          {
+            "scenario": "slalom_narrow",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.082,
+            "lap_t_s": 80.7
+          },
+          {
+            "scenario": "t_junction_deep_deadend",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.072,
+            "lap_t_s": 101.8
+          },
+          {
+            "scenario": "obstacle_blocked_reroute",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.064,
+            "lap_t_s": 98.5
+          },
+          {
+            "scenario": "multi_deadend_maze",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.052,
+            "lap_t_s": 97.8
+          },
+          {
+            "scenario": "l_bend_deadend_map",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.042,
+            "lap_t_s": 107.3
+          },
+          {
+            "scenario": "random_maze_unseen",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.035,
+            "lap_t_s": 90.9
+          }
+        ]
+      },
+      "dr_unseen": {
+        "loop_rate_pct": 100.0,
+        "zero_col_pct": 100.0,
+        "avg_min_cl_m": 0.058,
+        "avg_lap_t_s": 90.2,
+        "avg_step_ms": 2.1,
+        "per_scenario": [
+          {
+            "scenario": "photo_single_loop",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.064,
+            "lap_t_s": 93.7
+          },
+          {
+            "scenario": "cap2_multi",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.071,
+            "lap_t_s": 85.3
+          },
+          {
+            "scenario": "cap3_unseen",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.064,
+            "lap_t_s": 90.0
+          },
+          {
+            "scenario": "slalom_narrow",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.056,
+            "lap_t_s": 86.5
+          },
+          {
+            "scenario": "random_maze_unseen",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.036,
+            "lap_t_s": 95.5
+          }
+        ]
+      }
+    },
+    {
+      "name": "Res1DCNN_DAgger",
+      "arch": "rescnn_tiny",
+      "onnx_file": "sense_lidar_rescnn_tiny.onnx",
+      "train_mode": "hybrid_dagger",
+      "params": 48586,
+      "size_kb": 192.5,
+      "cv2_ms": 0.173,
+      "onnx_diff": 4.470348358154297e-07,
+      "train_time_s": 486.1,
+      "real_val": {
+        "real_steer_mae": 0.178,
+        "real_sign_acc_pct": 89.6,
+        "real_jitter": 0.079
+      },
+      "sim_13": {
+        "loop_rate_pct": 84.6,
+        "zero_col_pct": 100.0,
+        "avg_min_cl_m": 0.059,
+        "avg_lap_t_s": 104.9,
+        "avg_step_ms": 3.42,
+        "per_scenario": [
+          {
+            "scenario": "photo_single_loop",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.087,
+            "lap_t_s": 80.5
+          },
+          {
+            "scenario": "photo_layout",
+            "loop_pct": 0.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.055,
+            "lap_t_s": 185.7
+          },
+          {
+            "scenario": "clean_outer",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.086,
+            "lap_t_s": 78.1
+          },
+          {
+            "scenario": "cap1_static",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.08,
+            "lap_t_s": 81.0
+          },
+          {
+            "scenario": "cap2_multi",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.09,
+            "lap_t_s": 81.3
+          },
+          {
+            "scenario": "cap3_unseen",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.067,
+            "lap_t_s": 73.1
+          },
+          {
+            "scenario": "dead_end_trap",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.039,
+            "lap_t_s": 143.2
+          },
+          {
+            "scenario": "slalom_narrow",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.021,
+            "lap_t_s": 91.3
+          },
+          {
+            "scenario": "t_junction_deep_deadend",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.08,
+            "lap_t_s": 101.7
+          },
+          {
+            "scenario": "obstacle_blocked_reroute",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.046,
+            "lap_t_s": 98.7
+          },
+          {
+            "scenario": "multi_deadend_maze",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.052,
+            "lap_t_s": 97.2
+          },
+          {
+            "scenario": "l_bend_deadend_map",
+            "loop_pct": 0.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.027,
+            "lap_t_s": 185.7
+          },
+          {
+            "scenario": "random_maze_unseen",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.039,
+            "lap_t_s": 66.7
+          }
+        ]
+      },
+      "dr_unseen": {
+        "loop_rate_pct": 80.0,
+        "zero_col_pct": 100.0,
+        "avg_min_cl_m": 0.055,
+        "avg_lap_t_s": 117.0,
+        "avg_step_ms": 1.65,
+        "per_scenario": [
+          {
+            "scenario": "photo_single_loop",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.064,
+            "lap_t_s": 88.9
+          },
+          {
+            "scenario": "cap2_multi",
+            "loop_pct": 50.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.06,
+            "lap_t_s": 136.4
+          },
+          {
+            "scenario": "cap3_unseen",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.072,
+            "lap_t_s": 74.5
+          },
+          {
+            "scenario": "slalom_narrow",
+            "loop_pct": 100.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.051,
+            "lap_t_s": 107.0
+          },
+          {
+            "scenario": "random_maze_unseen",
+            "loop_pct": 50.0,
+            "zero_col_pct": 100.0,
+            "min_cl_m": 0.027,
+            "lap_t_s": 178.2
+          }
+        ]
+      }
+    }
+  ]
+}

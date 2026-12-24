@@ -1,0 +1,90 @@
+# Cau hinh Vong Chung ket Smart City (SEE - SENSE - DECIDE)
+#   Model 1 (30 Hz): models/lane_road_only_fast.engine (bam mat duong BEV)
+#   Model 2 (10 Hz): models/yolov5nu_see_416.engine    (10 lop bien bao & den)
+
+lane:
+  backend: auto
+  engine: models/lane_road_only_fast.engine
+  onnx: models/lane_road_only_fast.onnx
+  roi_top: 0.34
+  # Tat bo loc road_guard de dung thang output goc cua model `lane_road_only_fast` (khop sa ban chinh thuc nen den - vien trang - ngoai do!)
+  road_guard: false
+  warp_src: [[0.00, 0.92], [1.00, 0.92], [0.66, 0.42], [0.33, 0.42]]
+  warp_dst_margin: 0.32
+
+smart_city:
+  see_engine: models/yolov5nu_see_416.engine
+  see_onnx: models/yolov5nu_see_416.onnx
+  see_backend: auto
+  see_input_size: 416
+  preprocess_config: configs/preprocess_see.json
+  # 6 Hz YOLO + 20 Hz Lane -> giam dinh dong GPU, chong sut ap 5V tren Jetson Nano 5W
+  detect_hz: 6.0
+  yolo_stride: 3
+  yolo_conf: 0.36
+  conf_red: 0.50
+  conf_green: 0.55
+  conf_no_entry: 0.58
+  yolo_iou: 0.45
+  # Xac minh huong mui ten trang ben trong bien xanh (chong nham LEFT/STRAIGHT -> RIGHT khi doi phong nen!)
+  arrow_verify: true
+  arrow_templates: configs/arrow_templates.json
+
+  # Toc do va goc lai cho xe khoe tren sa ban Smart City
+  v_straight: 0.28
+  v_corner: 0.23
+  v_speed_limit: 0.21
+  servo_limit: 0.90
+
+  # Pure Pursuit BEV (Model 1) — bam tam lan manh hon sau khi thoat cua
+  pp_lookahead_px: 74.0
+  pp_gain: 1.35
+  half_lane_px: 76.0
+  car_length_px: 74.0
+  wheel_deg_at_limit: 38.0
+
+  # FSM 10 lop SEE & cua 90 do:
+  #   - Chi lay bien lenh o BEN PHAI (x >= sign_min_x_frac * W) de bo bien xa/lan khac!
+  #   - Khoa bien -> di ngang qua bien -> di thang them `delay_s` -> be lai 90 deg -> tra thang!
+  sign_min_x_frac: 0.50
+  sign_latch_h: 16.0
+  sign_exec_h: 26.0
+  vote_window: 5
+  vote_min_hits: 2
+  turn_steer_mag: 0.95
+  turn_min_s: 1.80
+  turn_duration_s: 2.55
+  left_turn_delay_s: 0.85
+  right_turn_delay_s: 1.00
+  right_swing_out_s: 0.35
+  right_swing_steer: 0.42
+  # Sau khi cua xong, neu chua thay bien -> tu dong lui thang ngan + dung quet bien (0 = tat)
+  post_turn_reverse_s: 0.55
+  v_reverse: 0.24
+  post_turn_scan_s: 0.25
+  post_turn_align_s: 1.15
+  # BEV tu doan cua khi phia truoc cut & khong co bien (uu tien nhanh mo rong hon, 0 = tat)
+  bev_auto_turn_depth: 130.0
+  # Bam vach VANG dut giua duong (vong ngoai sa ban chinh thuc) + chot mieng hem khi mat line vang!
+  yellow_follow: 1.0
+  yellow_alley_trigger: 1.0
+  # Tach bien bang LINE TRANG lien net + vien DO ngoai (cat sach dao xanh soc den bi to nham!)
+  white_border_cut: 1.0
+  # Nguong y (0..240 BEV) khi vach ngang goc trang tien sat banh truoc -> chot diem re vao nga re trong hem!
+  white_corner_trigger_y: 172.0
+  alley_offset_s: 0.20
+  alley_align_frac: 0.62
+  stop_hold_s: 3.2
+  stop_cooldown_s: 6.0
+  speed_limit_duration_s: 8.0
+  # Den giao thong: giam toc tien toi truoc vach (y_den <= 26px -> dung khit truoc vach & van thay ro den!)
+  # Cho qua khoang tat chuyen giao (red_clear_s=4.0s); vua bat den xanh -> chay ngay tuc thi!
+  red_clear_s: 4.0
+  red_stop_cy: 26.0
+  red_stop_cw_y: 188.0
+  v_red_approach: 0.17
+
+  # Hook cho Bai 2 (SENSE) & Bai 3 (DECIDE)
+  lidar_stop_dist_m: 0.32
+  lidar_avoid_dist_m: 0.72
+  lidar_branch_blocked_m: 0.55
