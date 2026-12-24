@@ -161,7 +161,17 @@
         </div>
       </div>
 
-      <label class="chk"><input type="checkbox" id="chk-noise" checked onchange="syncFlags()"> Nhieu &amp; mat tia goc liec RPLIDAR A1M8 that</label>
+      <div class="field">
+        <label>Mức LiDAR thực tế (khớp data_lidar_reallife)</label>
+        <select id="sel-sensor-profile" onchange="syncFlags()">
+          <option value="reallife_formex" selected>Thực tế Formex (150-200 pts, góc liếc 41°)</option>
+          <option value="reallife_extreme">Thực tế yếu nặng (87-160 pts, rụng sector)</option>
+          <option value="ideal">Lý tưởng (360 tia sạch)</option>
+        </select>
+      </div>
+      <label class="chk"><input type="checkbox" id="chk-temporal" checked onchange="syncFlags()"> Cố định điểm tường đã quét lên Map (Log-Odds 20s / 2.0m)</label>
+      <label class="chk"><input type="checkbox" id="chk-centering" checked onchange="syncFlags()"> Bám tâm 2 tường song song (Corridor Centering)</label>
+      <label class="chk"><input type="checkbox" id="chk-dwa" checked onchange="syncFlags()"> Phê bình cung Ackermann DWA (chống quẹt góc/vật cản)</label>
       <label class="chk"><input type="checkbox" id="chk-anchor" checked onchange="syncFlags()"> Checkpoint, bộ nhớ ngã ba và tường ảo</label>
       <label class="chk"><input type="checkbox" id="chk-lookahead" checked onchange="syncFlags()"> Ưu tiên cua sớm khi thấy ngõ cụt kín (chặn trước + 2 bên)</label>
       <label class="chk"><input type="checkbox" id="chk-adapt-spd" checked onchange="syncFlags()"> Chạy nhanh khi chắc chắn · Giảm tốc quét khi sắp cua</label>
@@ -419,6 +429,18 @@ function syncSliders(params) {
   if (chkSpd && params.use_adaptive_speed !== undefined) {
     chkSpd.checked = Number(params.use_adaptive_speed) >= 0.5;
   }
+  const chkTmp = document.getElementById('chk-temporal');
+  if (chkTmp && params.use_temporal_map !== undefined) {
+    chkTmp.checked = Number(params.use_temporal_map) >= 0.5;
+  }
+  const chkCtr = document.getElementById('chk-centering');
+  if (chkCtr && params.use_corridor_centering !== undefined) {
+    chkCtr.checked = Number(params.use_corridor_centering) >= 0.5;
+  }
+  const chkDwa = document.getElementById('chk-dwa');
+  if (chkDwa && params.use_dwa_critic !== undefined) {
+    chkDwa.checked = Number(params.use_dwa_critic) >= 0.5;
+  }
 }
 
 async function switchMode(m) {
@@ -448,9 +470,13 @@ function setSpeed(v) {
   postAct({action:'set_flags', speed_mult: parseFloat(v)});
 }
 function syncFlags() {
+  const spEl = document.getElementById('sel-sensor-profile');
   postAct({
     action:'set_flags',
-    realistic_noise: document.getElementById('chk-noise').checked,
+    sensor_profile: spEl ? spEl.value : 'reallife_formex',
+    use_temporal_map: document.getElementById('chk-temporal').checked,
+    use_corridor_centering: document.getElementById('chk-centering').checked,
+    use_dwa_critic: document.getElementById('chk-dwa').checked,
     use_anchor_memory: document.getElementById('chk-anchor').checked,
     use_deadend_lookahead: document.getElementById('chk-lookahead').checked,
     use_adaptive_speed: document.getElementById('chk-adapt-spd').checked,
@@ -814,9 +840,24 @@ function drawTrackAndCar(st) {
     ctx.strokeRect(mx(x0), my(y1), (x1 - x0) * sc, (y1 - y0) * sc);
   }
 
-  // Tuong bao ngoai trang
+  // Tuong bao ngoai trang & cac goc vat 45 deg (reallife_formex_track)
   ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 3.5;
   ctx.strokeRect(mx(0), my(TRACK.height_m), TRACK.width_m * sc, TRACK.height_m * sc);
+  if (TRACK.extra_segments && TRACK.extra_segments.length) {
+    ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 3.5;
+    for (const [x0, y0, x1, y1] of TRACK.extra_segments) {
+      ctx.beginPath(); ctx.moveTo(mx(x0), my(y0)); ctx.lineTo(mx(x1), my(y1)); ctx.stroke();
+    }
+  }
+
+  // Cac diem tuong DA CO DINH tren ban do cuc bo (PersistentOccupancyMap - xanh duong sang)
+  if (st.pinned_map_pts && st.pinned_map_pts.length) {
+    for (const [px, py, lo] of st.pinned_map_pts) {
+      const alpha = Math.min(0.88, 0.35 + 0.12 * (lo || 2.0));
+      ctx.fillStyle = `rgba(56,189,248,${alpha.toFixed(2)})`;
+      ctx.fillRect(mx(px) - 2, my(py) - 2, 4, 4);
+    }
+  }
 
   const isHit = (kind, i) => HOVER_HIT && HOVER_HIT.kind === kind && HOVER_HIT.index === i;
   const isSel = (kind, i) => SELECTED && SELECTED.kind === kind && SELECTED.index === i;
@@ -930,10 +971,10 @@ function drawTrackAndCar(st) {
       const px = st.x + rRaw[i] * Math.cos(a), py = st.y + rRaw[i] * Math.sin(a);
       ctx.fillStyle = rRaw[i] < 0.35 ? '#ef4444' : '#22c55e';
       ctx.fillRect(mx(px) - 1.6, my(py) - 1.6, 3.2, 3.2);
-    } else if (mRec[i] === 2) {
+    } else if (mRec[i] === 2 || mRec[i] === 3) {
       const px = st.x + rRec[i] * Math.cos(a), py = st.y + rRec[i] * Math.sin(a);
-      ctx.fillStyle = '#f59e0b';
-      ctx.fillRect(mx(px) - 1.4, my(py) - 1.4, 2.8, 2.8);
+      ctx.fillStyle = mRec[i] === 3 ? 'rgba(56,189,248,0.85)' : '#f59e0b';
+      ctx.fillRect(mx(px) - 1.5, my(py) - 1.5, 3, 3);
     }
   }
 
@@ -1133,9 +1174,12 @@ function drawEgoRadar(rRaw, vRaw, rRec, mRec, targetDeg, humanSteer) {
       if (vRaw[i]) {
         ctx.fillStyle = rRaw[i] < 0.35 ? '#ef4444' : (rRaw[i] < 0.75 ? '#facc15' : '#22c55e');
         ctx.fillRect(px - 2, py - 2, 4, 4);
+      } else if (mRec[i] === 3) {
+        ctx.fillStyle = 'rgba(56,189,248,0.85)';
+        ctx.fillRect(px - 1.8, py - 1.8, 3.6, 3.6);
       } else if (mRec[i] === 2) {
-        ctx.fillStyle = 'rgba(245,158,11,0.75)';
-        ctx.fillRect(px - 1.5, py - 1.5, 3, 3);
+        ctx.fillStyle = 'rgba(245,158,11,0.55)';
+        ctx.fillRect(px - 1.4, py - 1.4, 2.8, 2.8);
       }
     }
   }
@@ -1236,7 +1280,8 @@ function updateUI(data) {
   else { lp.textContent = s.odom_source.toUpperCase() + ' | ' + Math.round(s.wp_progress * 100) + '%'; lp.className = 'badge warn'; }
 
   document.getElementById('lbl-scenario').textContent = `${s.scenario} (seed=${s.seed})`;
-  document.getElementById('lbl-infer').textContent = `${s.infer_ms.toFixed(2)} ms`;
+  const ptsTxt = s.raw_pts ? ` · ${s.raw_pts} pts` + (s.pinned_cells ? ` · ${s.pinned_cells} pin` : '') : '';
+  document.getElementById('lbl-infer').textContent = `${s.infer_ms.toFixed(2)} ms${ptsTxt}`;
   const st = s.stats || {};
   document.getElementById('m-flr').textContent = `${(st.min_front_m||0).toFixed(2)} / ${(st.min_left_m||0).toFixed(2)} / ${(st.min_right_m||0).toFixed(2)}`;
   document.getElementById('m-cmd').textContent = `${s.cmd_steer.toFixed(2)} / ${s.cmd_throttle.toFixed(2)}`;
@@ -1280,10 +1325,12 @@ async function boot() {
   INIT.scenarios.forEach(sc => {
     const opt = document.createElement('option');
     opt.value = sc;
-    opt.textContent = sc === 'a2_left_deadend' ? 'A2 · Rẽ trái vào ngõ cụt' : sc;
+    opt.textContent = sc === 'a2_left_deadend' ? 'A2 · Rẽ trái vào ngõ cụt' : (sc === 'reallife_formex_track' ? 'Sa bàn Formex thực tế (data_lidar_reallife)' : sc);
     if (sc === INIT.scenario) opt.selected = true;
     selSc.appendChild(opt);
   });
+  const selSp = document.getElementById('sel-sensor-profile');
+  if (selSp && INIT.sensor_profile) selSp.value = INIT.sensor_profile;
   const selSess = document.getElementById('sel-session');
   INIT.sessions.forEach(s => {
     const opt = document.createElement('option'); opt.value = s.name;

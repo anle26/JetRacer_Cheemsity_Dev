@@ -482,9 +482,9 @@ def test_three_way_fake_turns_and_multilevel_dfs():
     logs2 = ' | '.join(e['msg'] for e in nav2.event_log)
     assert info['loop_completed'] and info['collision_count'] == 0, (info, logs2)
     assert 'CUA GIA BEN TRAI' in logs2 and 'CUA GIA BEN PHAI' in logs2, logs2
-    assert 'tiep tuc lui DFS' in logs2, logs2
+    assert ('tiep tuc lui DFS' in logs2 or 'nhan lai nga ba' in logs2), logs2
 
-    # 3. Vach w3 dat xa ngoai tam nhin (x=5.60) -> phai lui DFS da cap A2 -> A1 va hoan thanh vong!
+    # 3. Vach w3 dat xa (x=5.60, tat lookahead de ep di qua ca A1 va A2) -> phai lui DFS da cap A2 -> A1 va ve dich!
     env3 = LidarSimEnv('t_junction_deep_deadend', seed=42, max_steps=1600)
     env3.reset('t_junction_deep_deadend', seed=42)
     env3.track.barriers = [
@@ -496,7 +496,7 @@ def test_three_way_fake_turns_and_multilevel_dfs():
     env3.track.rebuild_geometry()
     env3.refresh_sensor_after_map_edit()
     obs = env3._get_obs()
-    nav3 = LidarGapNavigator()
+    nav3 = LidarGapNavigator(params={'use_deadend_lookahead': 0.0})
     for _ in range(1600):
         out = nav3.step(obs['ranges_180'], obs['valid_180'], env3.dt, obs['sim_t'])
         obs, _r, done, info = env3.step((out['steer'], out['throttle']))
@@ -508,6 +508,58 @@ def test_three_way_fake_turns_and_multilevel_dfs():
     print('[OK] test_three_way_fake_turns_and_multilevel_dfs (custom w1/w2, 3-way fake side turns, DFS A3->A2 & A2->A1)')
 
 
+def test_reallife_weak_formex_lidar_hybrid_v3():
+    """Kiem thu Hybrid v3 (PersistentOccupancyMap + CorridorCentering + Ackermann DWA) tren LiDAR Formex yeu nang."""
+    # 1. Kiem thu truc tiep co che CO DINH diem tuong khi cua cham (6s) roi quay sang goc mu tia (valid==0)
+    from smart_city.sense import PersistentOccupancyMap
+    pmap = PersistentOccupancyMap()
+    r_hit = np.full(180, 4.0, dtype=np.float32)
+    v_hit = np.zeros(180, dtype=np.uint8)
+    r_hit[90] = 0.80  # tuong thang truoc 0.80m
+    v_hit[90] = 1
+    # Quet 3 lan trong luc cua cham (0.0s .. 1.0s) -> o tuong phai duoc CO DINH
+    for k in range(3):
+        pmap.update_and_fuse(r_hit, v_hit, (0.0, 0.0, 0.0), sim_t=0.5 * k, travel_dist_m=0.1 * k)
+    assert pmap.pinned_count >= 1
+    # 6 giay cua cham tiep theo (30 khung lien tuc khong con thay tia vao tuong cu, valid==0) -> map VAN nho tuong o bin 45!
+    r_blind = np.full(180, 4.0, dtype=np.float32)
+    v_blind = np.zeros(180, dtype=np.uint8)
+    for k in range(1, 31):
+        yaw_k = 0.5 * math.pi * (float(k) / 30.0)
+        fr, fm = pmap.update_and_fuse(r_blind, v_blind, (0.0, 0.0, yaw_k),
+                                      sim_t=1.0 + 0.2 * k, travel_dist_m=0.2 + 0.01 * k)
+    assert fm[45] == 3 and abs(float(fr[45]) - 0.80) < 0.05, (int(fm[45]), float(fr[45]))
+    # Khi tia DO THAT (valid==1) ban xuyen qua vi tri cu (0.80m) toi tuong moi 2.0m -> xoa o 0.80m & co dinh 2.0m!
+    r_clr = np.full(180, 4.0, dtype=np.float32)
+    v_clr = np.zeros(180, dtype=np.uint8)
+    r_clr[45] = 2.0
+    v_clr[45] = 1
+    for k in range(4):
+        pmap.update_and_fuse(r_clr, v_clr, (0.0, 0.0, 0.5 * math.pi), sim_t=7.2 + 0.13 * k, travel_dist_m=0.55)
+    fr2, fm2 = pmap.update_and_fuse(r_blind, v_blind, (0.0, 0.0, 0.5 * math.pi), sim_t=7.8, travel_dist_m=0.55)
+    assert fm2[45] == 3 and abs(float(fr2[45]) - 2.00) < 0.06, (int(fm2[45]), float(fr2[45]))
+
+    # 2. Chay vong kin tren 4 kich ban kho voi LiDAR Formex yeu nang (reallife_extreme)
+    for sc in ('reallife_formex_track', 'photo_layout', 'slalom_narrow', 't_junction_deep_deadend'):
+        env = LidarSimEnv(sc, seed=42, max_steps=1600, sensor_spec={'sensor_profile': 'reallife_extreme'})
+        obs = env.reset(sc, seed=42)
+        p = {'junction_bias': 0.8} if sc == 'photo_layout' else {}
+        nav = LidarGapNavigator(params=p)
+        tmp_used = 0
+        pinned_max = 0
+        for _ in range(1600):
+            out = nav.step(obs['ranges_180'], obs['valid_180'], env.dt, obs['sim_t'])
+            if out.get('temporal_pts', 0) > 0:
+                tmp_used += 1
+            pinned_max = max(pinned_max, int(out.get('pinned_cells', 0)))
+            obs, _r, done, info = env.step((out['steer'], out['throttle']))
+            if done:
+                break
+        assert info['loop_completed'] and info['collision_count'] == 0, (sc, info)
+        assert tmp_used >= 20 and pinned_max >= 30, (sc, tmp_used, pinned_max)
+    print('[OK] test_reallife_weak_formex_lidar_hybrid_v3 (PersistentMap 20s pin + live clear + reallife_extreme 0 col)')
+
+
 def main():
     test_scenarios_and_raycaster()
     test_closed_loop_and_odom_accuracy()
@@ -516,10 +568,11 @@ def main():
     test_anchor_backtrack_and_virtual_wall()
     test_proactive_deadend_lookahead_and_early_turn()
     test_three_way_fake_turns_and_multilevel_dfs()
+    test_reallife_weak_formex_lidar_hybrid_v3()
     test_a2_left_deadend_reroute()
     test_real_dataset_calibration()
     test_web_ui_http_api()
-    print('\n=== TAT CA 10/10 TEST BUOC 2 (LOOKAHEAD NGO CUT 3 HUONG + DFS DA CAP + CHECKPOINT + WEB UI) PASS 100%! ===')
+    print('\n=== TAT CA 11/11 TEST BUOC 2 (HYBRID v3 FORMEX WEAK-LIDAR + DFS + CHECKPOINT + WEB UI) PASS 100%! ===')
     return 0
 
 

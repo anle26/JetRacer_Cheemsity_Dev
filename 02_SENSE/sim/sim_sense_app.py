@@ -42,6 +42,7 @@ from sim.lidar_sim_env import (  # noqa: E402
     A2_LEFT_DEADEND,
     DEFAULT_SENSOR_SPEC,
     SCENARIO_NAMES,
+    SENSOR_PROFILES,
     LidarSimEnv,
     calibrate_from_dataset,
 )
@@ -198,13 +199,14 @@ class SimSenseEngine(object):
         self.mode = 'auto'  # 'auto' | 'manual' | 'replay'
         self.running = True
         self.speed_mult = 1.5
+        self.sensor_profile = 'reallife_formex'
         self.realistic_noise = True
         self.domain_rand = False
         self.use_true_odom = False  # Mac dinh False de mo phong dung Jetson Odom=NO!
 
         self.env = LidarSimEnv(
             scenario=scenario, seed=seed,
-            sensor_spec={'realistic_noise': self.realistic_noise},
+            sensor_spec={'sensor_profile': self.sensor_profile, 'realistic_noise': self.realistic_noise},
             domain_randomization=self.domain_rand,
             max_steps=1600,
         )
@@ -229,7 +231,7 @@ class SimSenseEngine(object):
         self._thread.start()
 
     def _discover_policies(self):
-        opts = [{'name': 'Disparity-FTG v2 (Baseline)', 'path': ''}]
+        opts = [{'name': 'Hybrid v3 (FTG + TemporalMap + Centering + DWA)', 'path': ''}]
         seen = set()
         for folder in (os.path.join(DEPLOY_DIR, 'models'), os.path.join(SENSE_DIR, 'models')):
             if not os.path.isdir(folder):
@@ -271,6 +273,7 @@ class SimSenseEngine(object):
         return resp
 
     def _reset_sim_locked(self, keep_track=False):
+        self.env.apply_sensor_profile(self.sensor_profile)
         self.env.base_sensor['realistic_noise'] = self.realistic_noise
         self.env.domain_randomization = self.domain_rand
         obs = self.env.reset(scenario=self.env.scenario, seed=self.env.seed, keep_track=keep_track)
@@ -384,6 +387,10 @@ class SimSenseEngine(object):
                 'mode': self.mode,
                 'scenario': self.env.scenario,
                 'seed': self.env.seed,
+                'sensor_profile': self.sensor_profile,
+                'sensor_profiles': [
+                    {'id': k, 'label': v['label']} for k, v in SENSOR_PROFILES.items()
+                ],
                 'realistic_noise': self.realistic_noise,
                 'domain_rand': self.domain_rand,
                 'use_true_odom': self.use_true_odom,
@@ -411,6 +418,9 @@ class SimSenseEngine(object):
             st['speed_state'] = out.get('speed_state', 'CRUISE')
             st['speed_conf'] = out.get('speed_conf', 0.5)
             st['speed_reason'] = out.get('speed_reason', '')
+            st['dwa_active'] = bool(out.get('dwa_active', False))
+            st['temporal_pts'] = int(out.get('temporal_pts', 0))
+            st['pinned_cells'] = int(out.get('pinned_cells', 0))
             st['stats'] = out.get('stats', {})
             st['nav_travel_m'] = out.get('travel_dist_m', 0.0)
             st['nav_loop_completed'] = out.get('loop_completed', False)
@@ -456,6 +466,16 @@ class SimSenseEngine(object):
                 list(_to_w(self.nav._active_anchor['x'], self.nav._active_anchor['y']))
                 if self.nav._active_anchor is not None else None
             )
+            pinned_local = self.nav.temporal_map.export_pinned_points(
+                self.nav.est_pose, self.env.sim_t,
+                travel_dist_m=self.nav.travel_dist_m,
+                has_true_odom=(self.nav.odom_source == 'odom'),
+                max_pts=320,
+            ) if float(self.nav.params.get('use_temporal_map', 1.0)) >= 0.5 else []
+            st['pinned_map_pts'] = [
+                [_to_w(px, py)[0], _to_w(px, py)[1], lo]
+                for px, py, lo in pinned_local
+            ]
             return {
                 'mode': self.mode,
                 'running': self.running,
@@ -538,8 +558,16 @@ class SimSenseEngine(object):
                 if self.replayer is not None:
                     self.replayer.nav.update_params(updates)
             elif act == 'set_flags':
-                if 'realistic_noise' in body:
+                if 'sensor_profile' in body:
+                    sp = str(body['sensor_profile'])
+                    if sp in SENSOR_PROFILES:
+                        self.sensor_profile = sp
+                        self.realistic_noise = bool(SENSOR_PROFILES[sp]['realistic_noise'])
+                        self.env.apply_sensor_profile(sp)
+                elif 'realistic_noise' in body:
                     self.realistic_noise = bool(body['realistic_noise'])
+                    self.sensor_profile = 'reallife_formex' if self.realistic_noise else 'ideal'
+                    self.env.apply_sensor_profile(self.sensor_profile)
                 if 'domain_rand' in body:
                     self.domain_rand = bool(body['domain_rand'])
                 if 'use_true_odom' in body:
@@ -550,6 +578,12 @@ class SimSenseEngine(object):
                     self.nav.update_params({'use_deadend_lookahead': 1.0 if body['use_deadend_lookahead'] else 0.0})
                 if 'use_adaptive_speed' in body:
                     self.nav.update_params({'use_adaptive_speed': 1.0 if body['use_adaptive_speed'] else 0.0})
+                if 'use_temporal_map' in body:
+                    self.nav.update_params({'use_temporal_map': 1.0 if body['use_temporal_map'] else 0.0})
+                if 'use_corridor_centering' in body:
+                    self.nav.update_params({'use_corridor_centering': 1.0 if body['use_corridor_centering'] else 0.0})
+                if 'use_dwa_critic' in body:
+                    self.nav.update_params({'use_dwa_critic': 1.0 if body['use_dwa_critic'] else 0.0})
                 if 'speed_mult' in body:
                     self.speed_mult = float(body['speed_mult'])
                 self.env.base_sensor['realistic_noise'] = self.realistic_noise

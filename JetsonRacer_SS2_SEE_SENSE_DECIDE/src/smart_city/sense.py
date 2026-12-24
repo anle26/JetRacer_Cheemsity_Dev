@@ -99,7 +99,7 @@ def _get_unit_rays(n):
 
 
 def reconstruct_sparse_scan(ranges_180, valid_180, max_range_m=4.0,
-                            max_interp_bins=3, max_grazing_bins=26,
+                            max_interp_bins=3, max_grazing_bins=34,
                             grazing_sin_thresh=0.62):
     """Sua lo thua tia Poisson (1-3 bin) va mat tia goc liec tren tuong formex trang.
 
@@ -185,9 +185,14 @@ def reconstruct_sparse_scan(ranges_180, valid_180, max_range_m=4.0,
                 continue
 
         # Khoang trong lon (> max_grazing_bins hoac khong phai day cung liec):
-        # Neu mep ke ben la tuong RAT GAN (< 0.85m, vi du mat goi sector RPLIDAR o +60..+120 deg),
-        # KHONG bao gio dien 4.0m (khe gia) -> chan bao thu theo mep gan nhat!
-        if min(r_l, r_r) < 0.85:
+        # CHI chan bao thu khi 2 mep nam CUNG MOT BEN than xe (tranh bit kin hanh lang mo
+        # thang truoc mui xe khi tuong Formex 2 ben bi mat tia goc liec +-42 deg!).
+        plx = r_l * float(ux[i_l])
+        ply = r_l * float(uy[i_l])
+        prx = r_r * float(ux[i_r])
+        pry = r_r * float(uy[i_r])
+        same_side = (float(uy[i_l]) * float(uy[i_r]) > 0.05)
+        if same_side and min(r_l, r_r) < 0.72 and math.hypot(prx - plx, pry - ply) <= 0.90:
             cap_val = min(rmax, min(r_l, r_r) + 0.15)
             for s in range(1, gap_len + 1):
                 idx = (i_l + s) % n
@@ -195,6 +200,208 @@ def reconstruct_sparse_scan(ranges_180, valid_180, max_range_m=4.0,
                 mask[idx] = 2
 
     return recon, mask
+
+
+class PersistentOccupancyMap(object):
+    """Ban do luoi chiem dung cuc bo co dinh diem (Sub-cell Log-Odds Occupancy Grid, ~0.3ms NumPy).
+
+    Giai quyet triet de tinh trang luc quet duoc tuong luc khong (goc liec Formex <42 deg, rung sector,
+    khi vao cua / quay dau cham):
+      - Cac diem do THAT (`valid == 1`) duoc tich luy Log-Odds (`L += 1.25`) va luu toa do chinh xac
+        duoi muc o (`hit_wx, hit_wy`) tren luoi 4 cm (`16m x 16m`).
+      - Khi 1 o tuong duoc xac nhan >= 2 lan (`L >= 2.0`, dac biet trong luc cua cham / quay dau quet
+        duoc rat nhieu o goc vuong), diem do duoc **CO DINH** tren map suot 25s / 4.5m di chuyen
+        (8.0m neu co /odom that) -> xe vua dua vao scan hien tai vua dua vao tuong da co dinh!
+      - Chi xoa khoang trong (free-space clearing) doc theo tia DO THAT (`valid == 1`), TUYET DOI
+        khong xoa tren tia mat goc liec (`valid == 0`) -> tuong Formex da co dinh khong bao gio bi mat!
+      - Tu dong loai bo diem cu khi da di xa > `max_travel_m` de tranh troi odometry o vong sau.
+    """
+
+    _CLEAR_STEPS = np.arange(0.16, 2.60, 0.04, dtype=np.float32)[None, :]
+
+    def __init__(self, res_m=0.04, size_cells=400, max_age_s=20.0,
+                 max_travel_scan_m=2.0, max_travel_odom_m=6.5):
+        self.res_m = float(res_m)
+        self.size_cells = int(size_cells)
+        self.half = self.size_cells // 2
+        self.max_age_s = float(max_age_s)
+        self.max_travel_scan_m = float(max_travel_scan_m)
+        self.max_travel_odom_m = float(max_travel_odom_m)
+        self.reset()
+
+    def reset(self):
+        n = self.size_cells
+        self.log_odds = np.zeros((n, n), dtype=np.float32)
+        self.hit_wx = np.zeros((n, n), dtype=np.float32)
+        self.hit_wy = np.zeros((n, n), dtype=np.float32)
+        self.last_t = np.full((n, n), -999.0, dtype=np.float32)
+        self.last_s = np.full((n, n), -999.0, dtype=np.float32)
+        self._last_t = None
+        self._last_pose = None
+        self.pinned_count = 0
+
+    def _local_slice(self, cx, cy, radius_m=3.20):
+        gxc = int(math.floor(cx / self.res_m)) + self.half
+        gyc = int(math.floor(cy / self.res_m)) + self.half
+        rad = int(math.ceil(radius_m / self.res_m))
+        x0 = max(0, gxc - rad)
+        x1 = min(self.size_cells, gxc + rad + 1)
+        y0 = max(0, gyc - rad)
+        y1 = min(self.size_cells, gyc + rad + 1)
+        return x0, x1, y0, y1
+
+    def update_and_fuse(self, ranges_180, valid_180, est_pose, sim_t,
+                        travel_dist_m=0.0, max_range_m=4.0, has_true_odom=False):
+        r_in = np.asarray(ranges_180, dtype=np.float32)
+        v_in = (np.asarray(valid_180, dtype=np.uint8) > 0)
+        n = int(r_in.size)
+        rmax = float(max_range_m)
+        cx, cy, cyaw = float(est_pose[0]), float(est_pose[1]), float(est_pose[2])
+        sim_t = float(sim_t)
+        s_now = float(travel_dist_m)
+        max_tr = self.max_travel_odom_m if has_true_odom else self.max_travel_scan_m
+
+        # Tu dong xoa luoi neu thoi gian tua nguoc hoac pose nhay bat thuong (>0.35m)
+        if self._last_t is not None and (sim_t < self._last_t - 0.05 or sim_t > self._last_t + 3.0):
+            self.reset()
+        elif self._last_pose is not None:
+            if math.hypot(cx - self._last_pose[0], cy - self._last_pose[1]) > 0.35:
+                self.reset()
+        self._last_t = sim_t
+        self._last_pose = (cx, cy, cyaw)
+
+        fused_r = np.where(v_in, np.clip(r_in, 0.05, rmax), rmax).astype(np.float32)
+        fused_mask = np.where(v_in, 1, 0).astype(np.uint8)
+        if n == 0:
+            return fused_r, fused_mask
+
+        _ang_deg, ux, uy = _get_unit_rays(n)
+        c_y = math.cos(cyaw)
+        s_y = math.sin(cyaw)
+        inv_res = 1.0 / self.res_m
+        sz = self.size_cells
+        half = self.half
+        max_d = min(rmax - 0.05, 3.15)
+
+        # 1. Free-space ray clearing CHI tren tia DO THAT (`v_in == 1`), dung truoc tuong 22cm de khong xoa tuong liec!
+        clr_m = v_in & (r_in >= 0.40) & (r_in <= rmax)
+        if np.any(clr_m):
+            r_clr = np.minimum(r_in[clr_m] - 0.22, max_d)
+            ux_c = ux[clr_m]
+            uy_c = uy[clr_m]
+            ds_m = self._CLEAR_STEPS
+            valid_step = ds_m <= r_clr[:, None]
+            if np.any(valid_step):
+                lx_f = ds_m * ux_c[:, None]
+                ly_f = ds_m * uy_c[:, None]
+                wx_f = cx + lx_f * c_y - ly_f * s_y
+                wy_f = cy + lx_f * s_y + ly_f * c_y
+                gx_f = np.floor(wx_f * inv_res + 0.5).astype(np.int32) + half
+                gy_f = np.floor(wy_f * inv_res + 0.5).astype(np.int32) + half
+                in_b = valid_step & (gx_f >= 0) & (gx_f < sz) & (gy_f >= 0) & (gy_f < sz)
+                if np.any(in_b):
+                    gxv = gx_f[in_b]
+                    gyv = gy_f[in_b]
+                    self.log_odds[gyv, gxv] = np.maximum(-2.0, self.log_odds[gyv, gxv] - 0.65)
+
+        # 2. Chieu cac o tuong DA CO DINH trong vung lan can (+-2.6m) ve ban quet 180 tia hien tai
+        x0, x1, y0, y1 = self._local_slice(cx, cy, radius_m=2.60)
+        if x1 > x0 and y1 > y0:
+            sub_lo = self.log_odds[y0:y1, x0:x1]
+            sub_t = self.last_t[y0:y1, x0:x1]
+            sub_s = self.last_s[y0:y1, x0:x1]
+            age = sim_t - sub_t
+            ds_tr = s_now - sub_s
+            # O xac nhan >=2 lan (L>=1.85): CO DINH suot 20s & 2.0m (6.5m neu co /odom)! O 1 lan: giu 0.75s chong rung sector
+            confirmed = (sub_lo >= 1.85) & (age <= self.max_age_s) & (ds_tr <= max_tr)
+            fresh_once = (sub_lo >= 1.00) & (age <= 0.75) & (ds_tr <= 1.0)
+            active = confirmed | fresh_once
+            self.pinned_count = int(np.sum(confirmed))
+            if np.any(active):
+                wx_a = self.hit_wx[y0:y1, x0:x1][active]
+                wy_a = self.hit_wy[y0:y1, x0:x1][active]
+                dx = wx_a - cx
+                dy = wy_a - cy
+                lx = dx * c_y + dy * s_y
+                ly = -dx * s_y + dy * c_y
+                dist = np.hypot(lx, ly)
+                keep = (dist >= 0.13) & (dist <= max_d)
+                if np.any(keep):
+                    lx_k = lx[keep]
+                    ly_k = ly[keep]
+                    d_k = dist[keep]
+                    deg = np.degrees(np.arctan2(ly_k, lx_k))
+                    bins = np.floor((deg + 180.0) * (float(n) / 360.0) + 0.5).astype(np.int32) % n
+                    hist_min = np.full(n, rmax + 1.0, dtype=np.float32)
+                    np.minimum.at(hist_min, bins, d_k)
+
+                    # Chi dien vao bin bi mat tia hien tai (`~v_in`) va khong bi 2 bin ke ben nhin xuyen qua
+                    vl = np.roll(v_in, 1)
+                    vr = np.roll(v_in, -1)
+                    rl = np.roll(fused_r, 1)
+                    rr = np.roll(fused_r, -1)
+                    ghost = vl & vr & (np.minimum(rl, rr) > (hist_min + 0.32))
+                    accept = (~v_in) & (hist_min < rmax) & (~ghost)
+                    if np.any(accept):
+                        fused_r = np.where(accept, hist_min, fused_r)
+                        fused_mask = np.where(accept, 3, fused_mask).astype(np.uint8)
+        else:
+            self.pinned_count = 0
+
+        # 3. Co dinh cac diem DO THAT (`v_in == 1`) cua khung hien tai vao luoi Log-Odds + toa do sub-cell
+        store_m = v_in & (r_in >= 0.13) & (r_in <= max_d)
+        if np.any(store_m):
+            lx_s = r_in[store_m] * ux[store_m]
+            ly_s = r_in[store_m] * uy[store_m]
+            wx_s = (cx + lx_s * c_y - ly_s * s_y).astype(np.float32)
+            wy_s = (cy + lx_s * s_y + ly_s * c_y).astype(np.float32)
+            gx_s = np.floor(wx_s * inv_res + 0.5).astype(np.int32) + half
+            gy_s = np.floor(wy_s * inv_res + 0.5).astype(np.int32) + half
+            in_b = (gx_s >= 0) & (gx_s < sz) & (gy_s >= 0) & (gy_s < sz)
+            if np.any(in_b):
+                gxv = gx_s[in_b]
+                gyv = gy_s[in_b]
+                wxv = wx_s[in_b]
+                wyv = wy_s[in_b]
+                old_lo = self.log_odds[gyv, gxv]
+                old_ds = s_now - self.last_s[gyv, gxv]
+                is_fresh_cell = (old_lo <= 0.30) | (old_ds > max_tr) | ((sim_t - self.last_t[gyv, gxv]) > self.max_age_s)
+                new_lo = np.where(is_fresh_cell, 1.15, np.minimum(3.0, old_lo + 1.15))
+                new_wx = np.where(is_fresh_cell, wxv, 0.55 * self.hit_wx[gyv, gxv] + 0.45 * wxv)
+                new_wy = np.where(is_fresh_cell, wyv, 0.55 * self.hit_wy[gyv, gxv] + 0.45 * wyv)
+                self.log_odds[gyv, gxv] = new_lo
+                self.hit_wx[gyv, gxv] = new_wx
+                self.hit_wy[gyv, gxv] = new_wy
+                self.last_t[gyv, gxv] = sim_t
+                self.last_s[gyv, gxv] = s_now
+
+        return fused_r, fused_mask
+
+    def export_pinned_points(self, est_pose, sim_t, travel_dist_m=0.0,
+                             has_true_odom=False, max_pts=360):
+        """Xuat danh sach cac diem tuong da CO DINH (`L >= 2.0`) trong vung quanh xe de hien thi UI."""
+        cx, cy = float(est_pose[0]), float(est_pose[1])
+        x0, x1, y0, y1 = self._local_slice(cx, cy, radius_m=3.60)
+        if x1 <= x0 or y1 <= y0:
+            return []
+        max_tr = self.max_travel_odom_m if has_true_odom else self.max_travel_scan_m
+        sub_lo = self.log_odds[y0:y1, x0:x1]
+        sub_t = self.last_t[y0:y1, x0:x1]
+        sub_s = self.last_s[y0:y1, x0:x1]
+        confirmed = (sub_lo >= 1.85) & ((float(sim_t) - sub_t) <= self.max_age_s) & ((float(travel_dist_m) - sub_s) <= max_tr)
+        if not np.any(confirmed):
+            return []
+        wx = self.hit_wx[y0:y1, x0:x1][confirmed]
+        wy = self.hit_wy[y0:y1, x0:x1][confirmed]
+        lo = sub_lo[confirmed]
+        n = int(wx.size)
+        if n > max_pts:
+            step = max(1, n // max_pts)
+            wx, wy, lo = wx[::step], wy[::step], lo[::step]
+        return [(round(float(wx[i]), 3), round(float(wy[i]), 3), round(float(lo[i]), 1)) for i in range(int(wx.size))]
+
+
+TemporalLocalMap = PersistentOccupancyMap
 
 
 # =============================================================================
@@ -352,6 +559,7 @@ class LidarGapNavigator(object):
         self._onnx_net = None
         self._onnx_path = ''
         self.scan_matcher = LidarScanMatcher2D()
+        self.temporal_map = PersistentOccupancyMap(res_m=0.04, size_cells=400, max_age_s=20.0)
         self.reset()
 
     @staticmethod
@@ -383,6 +591,9 @@ class LidarGapNavigator(object):
             'deadend_lookahead_m': 2.55, # tam nhin truoc ngo cut phia truoc (m)
             'deadend_confirm_frames': 2.0, # so scan lien tiep xac nhan de chong khe gia / khuc cua gia
             'use_adaptive_speed': 1.0,   # 1 = thang chac chan chay nhanh, sap cua/chua chac chay cham de quet
+            'use_temporal_map': 1.0,     # 1 = hop nhat ban quet 1.5s chong mat tia goc liec/rung sector Formex
+            'use_corridor_centering': 1.0, # 1 = bam tam hanh lang theo 2 tuong vuong goc (+-50..125 deg)
+            'use_dwa_critic': 1.0,       # 1 = mo phong cung Ackermann DWA 0.6s chong quet goc/vat can
         }
 
     def update_params(self, updates):
@@ -445,9 +656,12 @@ class LidarGapNavigator(object):
         self._branch_origin_xy = None
         self._branch_approach_yaw = None
         self._branch_turn_t = 0.0
+        self._bt_wall_hits = 0
         self._dfs_blocked_child_id = None
         self._dead_end_cooldown_s = 0.0
+        self._dead_end_confirm_hits = 0
         self._last_seal_t = -10.0
+        self._dwa_intervened = False
         # Bo nhin truoc ngo cut hinh chu U (chan phia truoc + kin ca 2 ben) -> uu tien cua som
         self._de_la_hits = 0
         self._de_la_side = 0
@@ -463,6 +677,7 @@ class LidarGapNavigator(object):
         self._speed_conf = 0.5
         self._speed_reason = ''
         self.scan_matcher.reset()
+        self.temporal_map.reset()
 
     def _log(self, t_s, msg):
         self.event_log.append({'t': round(float(t_s), 2), 'msg': str(msg)})
@@ -555,20 +770,25 @@ class LidarGapNavigator(object):
                 for anchor in self.anchors:
                     anchor['bc_idx'] -= 1
 
-    def _record_breadcrumb_and_anchor(self, recon_nav_r, ang_deg, sim_t):
+    def _record_breadcrumb_and_anchor(self, recon_nav_r, ang_deg, sim_t, recon_mask=None):
         """Xac nhan cua re tu LiDAR, luu checkpoint tren doan duong da di truoc cua re."""
         if self.odom_source == 'none' or float(self.params['use_anchor_memory']) < 0.5:
             return
         self._record_breadcrumb()
 
         # Chi dat Diem Neo khi than xe THUC SU NAM GIUA NGA BA / NGA TU:
-        # Dung MEDIAN cua goc vuong goc +-75..105 deg (tranh nhin cheo +58 deg va tranh nhieu 1 tia!)
+        # Dung MEDIAN cua goc vuong goc +-75..105 deg; bo qua day cung noi suy `mask==2` de khong bit cua re mo!
         m_f = np.abs(ang_deg) <= 18.0
         m_l = (ang_deg >= 72.0) & (ang_deg <= 108.0)
         m_r = (ang_deg <= -72.0) & (ang_deg >= -108.0)
+        rmax = float(self.params['max_range_m'])
+        r_side = (
+            np.where(recon_mask == 2, rmax, recon_nav_r)
+            if recon_mask is not None else recon_nav_r
+        )
         f_med = float(np.median(recon_nav_r[m_f])) if np.any(m_f) else 0.0
-        l_med, l_p70 = np.percentile(recon_nav_r[m_l], (50, 70)) if np.any(m_l) else (0.0, 0.0)
-        r_med, r_p70 = np.percentile(recon_nav_r[m_r], (50, 70)) if np.any(m_r) else (0.0, 0.0)
+        l_med, l_p70 = np.percentile(r_side[m_l], (50, 70)) if np.any(m_l) else (0.0, 0.0)
+        r_med, r_p70 = np.percentile(r_side[m_r], (50, 70)) if np.any(m_r) else (0.0, 0.0)
 
         # Tranh danh dau tuong bao lan ngoai (rong 0.725m, 2 ben cung mo -> f_med ~0.78..0.88m) la nhanh thang mo!
         f_open_detect = f_med >= 0.70
@@ -724,6 +944,7 @@ class LidarGapNavigator(object):
         self._branch_origin_xy = anchor['junction_xy']
         self._branch_approach_yaw = anchor['yaw'] if turn_sign else None
         self._branch_turn_t = 0.0
+        self._bt_wall_hits = 0
 
     def _start_checkpoint_turn(self, sim_t):
         anchor = self._active_anchor
@@ -847,9 +1068,10 @@ class LidarGapNavigator(object):
         self._log(sim_t, 'CAM TUONG AO #%d khoa nhanh cut tai (%.2f, %.2f)!' % (
             len(self.virtual_walls), seal_x, seal_y))
 
-    def _is_side_branch_sealed_u_pocket(self, px, py, ext_r, sub_ux, sub_uy, sign, x_lo, x_hi, lookahead_m=2.15):
+    def _is_side_branch_sealed_u_pocket(self, px, py, ext_r, sub_ux, sub_uy, sign, x_lo, x_hi,
+                                        lookahead_m=2.15, sub_real=None):
         """Kiem tra nhanh re ben hong (+1 trai / -1 phai) co phai 'CUA GIA' (ngo cut chu U kin) khong:
-        tuong chan o cuoi nhanh <= lookahead_m VA ca 2 tuong ben cua nhanh re deu kin lien tuc toi goc chan."""
+        tuong chan o cuoi nhanh <= lookahead_m (co diem do THAT) VA ca 2 tuong ben deu kin lien tuc."""
         # Chi ket luan nhanh ben hong bi chan khi xe da tien du gan mieng cua re de nhin ro ca 2 ben nhanh
         if x_lo > 0.35 or x_hi < -0.08:
             return None
@@ -876,15 +1098,21 @@ class LidarGapNavigator(object):
         bx_wall = float(np.percentile(bx[in_br_core], 85))
         if bx_wall > lookahead_m + 0.10 or bx_wall < 0.58:
             return None
+        # Bat buoc tuong chan cuoi nhanh phai co it nhat 2 diem do THAT (tranh bao gia do mat tia xa!)
+        if sub_real is not None:
+            end_real = in_br_core & sub_real & (bx >= bx_wall - 0.18) & (bx <= bx_wall + 0.14)
+            if int(np.sum(end_real)) < 2:
+                return None
 
-        # Kiem tra ca 2 tuong ben cua nhanh re ben hong deu kin lien tuc toi sat bx_wall (khong co cua re L-turn!)
+        # Kiem tra ca 2 tuong ben cua nhanh re ben hong deu kin lien tuc toi sat bx_wall (chi tinh diem do THAT!)
+        real_ok = sub_real if sub_real is not None else np.ones(bx.size, dtype=bool)
         for lat_sign in (1.0, -1.0):
             by_rel = lat_sign * (by - by_c)
-            side_pts = (bx >= 0.46) & (bx <= bx_wall + 0.08) & (by_rel >= 0.14) & (by_rel <= 0.58)
+            side_pts = real_ok & (bx >= 0.46) & (bx <= bx_wall + 0.08) & (by_rel >= 0.14) & (by_rel <= 0.58)
             if int(np.sum(side_pts)) < 2:
                 return None
             y_w = float(np.median(by_rel[side_pts]))
-            on_w = (bx >= 0.46) & (bx <= bx_wall + 0.06) & (np.abs(by_rel - y_w) <= 0.13)
+            on_w = real_ok & (bx >= 0.46) & (bx <= bx_wall + 0.06) & (np.abs(by_rel - y_w) <= 0.13)
             if int(np.sum(on_w)) < 2:
                 return None
             xs_w = np.sort(bx[on_w])
@@ -895,11 +1123,11 @@ class LidarGapNavigator(object):
             max_gap = float(bx_wall - xs_w[-1])
             if xs_w.size >= 2:
                 max_gap = max(max_gap, float(np.max(np.diff(xs_w))))
-            if max_gap > 0.42:
+            if max_gap > 0.45:
                 return None
         return round(bx_wall, 3)
 
-    def _detect_sealed_forward_pocket(self, recon_nav_r):
+    def _detect_sealed_forward_pocket(self, recon_nav_r, real_mask=None):
         """Phan tich 3 huong tai giao lo (Thang / Trai / Phai):
           - Phat hien nhanh ben hong la 'cua gia' (ngo cut kin) de loai tru / bit lai.
           - Khi phia truoc la ngo cut hinh chu U kin (chan truoc + kin 2 ben) -> uu tien cua vao nhanh MO THAT!"""
@@ -917,6 +1145,7 @@ class LidarGapNavigator(object):
         sub_a = ang_deg[idx_fov]
         sub_ux = ux[idx_fov]
         sub_uy = uy[idx_fov]
+        sub_real = real_mask[idx_fov] if real_mask is not None else None
 
         # 1. Disparity extender: bit khe hep khong du than xe lot (vi du khe 8cm giua 2 thung hang)
         step_rad = math.radians(360.0 / float(n))
@@ -964,7 +1193,8 @@ class LidarGapNavigator(object):
             if width >= 0.22 and depth >= 0.78 and -0.26 <= x_lo <= 0.55 and x_hi >= 0.08:
                 side_ang_min[sign] = ang_min
                 fake_wall = self._is_side_branch_sealed_u_pocket(
-                    px, py, ext_r, sub_ux, sub_uy, sign, x_lo, x_hi, lookahead_m=side_la
+                    px, py, ext_r, sub_ux, sub_uy, sign, x_lo, x_hi,
+                    lookahead_m=side_la, sub_real=sub_real,
                 )
                 if fake_wall is not None:
                     side_fake[name] = (x_lo, x_hi, fake_wall)
@@ -977,7 +1207,10 @@ class LidarGapNavigator(object):
         # 3. Kiem tra phia truoc co phai NGO CUT CHU U KIN trong khoang cach gan (<= lookahead_m) khong?
         fwd_sealed = None
         fwd_cone = np.abs(sub_a) <= 22.0
-        if int(np.sum(fwd_cone)) >= 5:
+        fwd_real_ok = True
+        if sub_real is not None:
+            fwd_real_ok = int(np.sum(fwd_cone & sub_real & (sub_r <= lookahead_m + 0.15))) >= 2
+        if int(np.sum(fwd_cone)) >= 5 and fwd_real_ok:
             fwd_max_r = float(np.max(ext_r[fwd_cone]))
             x_wall = float(np.percentile(px[fwd_cone], 85))
             all_hi = [v[1] for v in side_open.values()] + [v[1] for v in side_fake.values()]
@@ -987,6 +1220,7 @@ class LidarGapNavigator(object):
                     and x_wall >= x_open_hi + 0.25):
                 mouth_xs = []
                 both_ok = True
+                real_ok_f = sub_real if sub_real is not None else np.ones(px.size, dtype=bool)
                 for sign in (1.0, -1.0):
                     ang_cap = (side_ang_min[sign] - 3.0) if sign in side_ang_min else 55.0
                     if ang_cap <= 8.0:
@@ -994,16 +1228,28 @@ class LidarGapNavigator(object):
                         break
                     in_wedge = (sign * sub_a >= 3.0) & (sign * sub_a <= ang_cap)
                     sy = sign * py
+                    # Bat buoc co it nhat 2 diem THAT tren vach ben (tranh tuong ao 100%)
+                    real_side = (
+                        in_wedge & real_ok_f
+                        & (px >= max(0.22, x_open_hi - 0.05))
+                        & (px <= x_wall + 0.08)
+                        & (sy >= 0.15) & (sy <= 0.65)
+                    )
                     side_pts = (
                         in_wedge
                         & (px >= max(0.22, x_open_hi - 0.05))
                         & (px <= x_wall + 0.08)
                         & (sy >= 0.15) & (sy <= 0.65)
                     )
-                    if int(np.sum(side_pts)) < 2:
+                    if int(np.sum(real_side)) < 2 or int(np.sum(side_pts)) < 2:
                         both_ok = False
                         break
-                    y_wall = float(np.median(sy[side_pts]))
+                    y_wall = float(np.median(sy[real_side]))
+
+                    # Neu co tia mo xuyen xa hon tuong chan (r > x_wall + 0.35) -> cua re chu L mo!
+                    if np.any(in_wedge & (sub_r > x_wall + 0.35)):
+                        both_ok = False
+                        break
 
                     on_wall = (
                         in_wedge
@@ -1028,7 +1274,23 @@ class LidarGapNavigator(object):
                         & (px <= x_wall + 0.25)
                         & (sy >= y_wall + 0.16)
                     )
-                    if int(np.sum(past_wall)) >= 2:
+                    past_wall_real = (
+                        in_wedge & real_ok_f
+                        & (px >= x_start_s + 0.08)
+                        & (px <= x_wall + 0.25)
+                        & (sy >= y_wall + 0.12)
+                    )
+                    if int(np.sum(past_wall)) >= 2 or int(np.sum(past_wall_real)) >= 1:
+                        both_ok = False
+                        break
+
+                    # Kiem tra goc chan phia truoc: phai co diem THAT tren mat chan gan goc (chong noi suy xien qua goc chu L!)
+                    corner_end_real = (
+                        real_ok_f
+                        & (px >= x_wall - 0.22) & (px <= x_wall + 0.16)
+                        & (sy >= max(0.05, y_wall - 0.22)) & (sy <= y_wall + 0.14)
+                    )
+                    if int(np.sum(corner_end_real)) < 1:
                         both_ok = False
                         break
 
@@ -1375,6 +1637,138 @@ class LidarGapNavigator(object):
         target_dist = float(ext_r[best_i])
         return target_deg, target_dist
 
+    @staticmethod
+    def _fit_wall_line(px, py):
+        """Khớp doan thang tuong ben bang hoi quy cat ngoai lai 2 vong (tra ve phi_rad, d_perp, mad)."""
+        if px.size < 5 or float(np.max(px) - np.min(px)) < 0.14:
+            return None
+        mx = float(np.mean(px))
+        my = float(np.mean(py))
+        dx = px - mx
+        var_x = float(np.dot(dx, dx))
+        if var_x < 1e-4:
+            return None
+        a = float(np.dot(dx, py - my)) / var_x
+        b = my - a * mx
+        res = np.abs(py - (a * px + b))
+        inl = res <= 0.045
+        if int(np.sum(inl)) < 4:
+            return None
+        px2, py2 = px[inl], py[inl]
+        if float(np.max(px2) - np.min(px2)) < 0.12:
+            return None
+        mx2 = float(np.mean(px2))
+        my2 = float(np.mean(py2))
+        dx2 = px2 - mx2
+        var_x2 = float(np.dot(dx2, dx2))
+        if var_x2 < 1e-4:
+            return None
+        a2 = float(np.dot(dx2, py2 - my2)) / var_x2
+        b2 = my2 - a2 * mx2
+        mad = float(np.median(np.abs(py2 - (a2 * px2 + b2))))
+        if mad > 0.035:
+            return None
+        phi = math.atan(a2)
+        d_perp = abs(b2) / math.hypot(1.0, a2)
+        return phi, d_perp, mad
+
+    def _compute_corridor_centering(self, recon_r, real_mask, ang_deg, ux, uy):
+        """Bo bam tam hanh lang theo 2 tuong vuong goc (+-50..125 deg) - rat manh tren tuong Formex!
+        Tra ve (steer_corr, confidence in [0, 1])."""
+        px = recon_r * ux
+        py = recon_r * uy
+        m_l = real_mask & (ang_deg >= 50.0) & (ang_deg <= 125.0) & (recon_r > 0.13) & (recon_r < 0.68)
+        m_r = real_mask & (ang_deg <= -50.0) & (ang_deg >= -125.0) & (recon_r > 0.13) & (recon_r < 0.68)
+        fl = self._fit_wall_line(px[m_l], py[m_l]) if int(np.sum(m_l)) >= 5 else None
+        fr = self._fit_wall_line(px[m_r], py[m_r]) if int(np.sum(m_r)) >= 5 else None
+        if fl is None or fr is None:
+            return 0.0, 0.0
+        phi_l, d_l, _ = fl
+        phi_r, d_r, _ = fr
+        if abs(phi_l - phi_r) > math.radians(16.0):
+            return 0.0, 0.0
+        width = d_l + d_r
+        if not (0.38 <= width <= 0.92):
+            return 0.0, 0.0
+        phi_corr = 0.5 * (phi_l + phi_r)
+        lat_err = d_r - d_l
+        # Xe lech trai (+yaw) -> tuong trong he xe xoay am (phi_corr < 0) -> can lai phai (+steer)
+        # Xe sat tuong trai (d_l < d_r, lat_err > 0) -> can lai phai (+steer)
+        steer_corr = float(np.clip(-1.35 * phi_corr + 1.35 * lat_err, -0.58, 0.58))
+        return steer_corr, 1.0
+
+    def _apply_ackermann_dwa(self, steer_pref, thr_pref, recon_nav_r, recon_r, real_mask, steer_lim):
+        """Bo phe binh an toan Ackermann DWA (13 cung lai x 0.60s, ~0.4ms NumPy):
+        chi can thiep khi lenh FTG sap quet goc cua/vat can/chan khung sat (< 6.5cm)."""
+        n = len(recon_nav_r)
+        _ang_deg, ux, uy = _get_unit_rays(n)
+        vw_hit = (recon_nav_r < (recon_r - 0.02))
+        obs_m = (real_mask | vw_hit) & (recon_nav_r > 0.12) & (recon_nav_r <= 1.20)
+        if int(np.sum(obs_m)) < 2:
+            return steer_pref, thr_pref, False
+        ox = recon_nav_r[obs_m] * ux[obs_m]
+        oy = recon_nav_r[obs_m] * uy[obs_m]
+        front_obs = ox > -0.16
+        if int(np.sum(front_obs)) < 2:
+            return steer_pref, thr_pref, False
+        ox = ox[front_obs]
+        oy = oy[front_obs]
+
+        # 13 ung vien goc lai: ung vien [0] chinh la de xuat cua FTG + CorridorCentering
+        grid = np.linspace(-steer_lim, steer_lim, 12, dtype=np.float32)
+        cands = np.concatenate([np.array([steer_pref], dtype=np.float32), grid])
+        nc = int(cands.size)
+
+        wb = max(0.08, float(self.scan_matcher.wheelbase_m))
+        max_delta = float(self.scan_matcher.max_steer_rad)
+        v_sim = max(0.14, float(thr_pref) * float(self.scan_matcher.v_gain_fwd))
+        dt_s = 0.12
+        n_steps = 5
+
+        deltas = -cands * max_delta
+        tan_d = np.tan(deltas)
+        xs = np.zeros(nc, dtype=np.float32)
+        ys = np.zeros(nc, dtype=np.float32)
+        yaws = np.zeros(nc, dtype=np.float32)
+        min_cl = np.full(nc, 9.9, dtype=np.float32)
+
+        r_car = 0.095  # 2 hinh tron r=9.5cm tai x=+-6.5cm bao tron OBB 0.25x0.16m
+        for _ in range(n_steps):
+            xs = xs + v_sim * np.cos(yaws) * dt_s
+            ys = ys + v_sim * np.sin(yaws) * dt_s
+            yaws = yaws + (v_sim / wb) * tan_d * dt_s
+            cy = np.cos(yaws)
+            sy = np.sin(yaws)
+            # Hinh tron mui (+0.065m) & duoi (-0.065m)
+            fx = xs + 0.065 * cy
+            fy = ys + 0.065 * sy
+            rx = xs - 0.065 * cy
+            ry = ys - 0.065 * sy
+            df = np.sqrt(np.min((fx[:, None] - ox[None, :]) ** 2 + (fy[:, None] - oy[None, :]) ** 2, axis=1)) - r_car
+            dr = np.sqrt(np.min((rx[:, None] - ox[None, :]) ** 2 + (ry[:, None] - oy[None, :]) ** 2, axis=1)) - r_car
+            min_cl = np.minimum(min_cl, np.minimum(df, dr))
+
+        cl_pref = float(min_cl[0])
+        if cl_pref >= 0.065:
+            return steer_pref, thr_pref, False
+
+        scores = (
+            3.6 * np.minimum(min_cl, 0.14)
+            - np.where(min_cl < 0.015, 6.0, 0.0)
+            - 0.55 * np.abs(cands - steer_pref)
+            - 0.15 * np.abs(cands - float(self._prev_steer))
+        )
+        best_i = int(np.argmax(scores))
+        cl_best = float(min_cl[best_i])
+        if best_i == 0 or cl_best <= cl_pref + 0.012:
+            thr_out = min(thr_pref, float(self.params.get('v_scan', 0.14))) if cl_pref < 0.045 else thr_pref
+            return steer_pref, thr_out, False
+
+        s_best = float(cands[best_i])
+        s_out = float(np.clip(0.85 * s_best + 0.15 * steer_pref, -steer_lim, steer_lim))
+        thr_out = min(thr_pref, float(self.params.get('v_scan', 0.14))) if cl_best < 0.055 else thr_pref
+        return s_out, thr_out, True
+
     def _push_scan_hist(self, recon_nav_r):
         rmax = max(0.5, float(self.params['max_range_m']))
         norm_r = np.clip(np.asarray(recon_nav_r, dtype=np.float32) / rmax, 0.0, 1.0)
@@ -1415,20 +1809,14 @@ class LidarGapNavigator(object):
         previous_pose = self.est_pose
         previous_odom_source = self.odom_source
 
-        # 0. Tai tao ban quet thua + mat tia goc liec (RPLIDAR A1M8)
+        # 0. Tai tao so bo & cap nhat odometry (uu tien ROS /odom neu co, nguoc lai dung LidarScanMatcher2D!)
+        v_raw = (np.asarray(valid_180, dtype=np.uint8) > 0)
         if float(self.params.get('use_scan_recon', 1.0)) >= 0.5:
-            recon_r, recon_mask = reconstruct_sparse_scan(ranges_180, valid_180, max_range_m=rmax)
-            recon_valid = (recon_mask > 0).astype(np.uint8)
+            recon_r0, recon_m0 = reconstruct_sparse_scan(ranges_180, valid_180, max_range_m=rmax)
         else:
-            v_arr = (np.asarray(valid_180, dtype=np.uint8) > 0)
-            recon_r = np.where(v_arr, np.clip(ranges_180, 0.05, rmax), rmax).astype(np.float32)
-            recon_mask = v_arr.astype(np.uint8)
-            recon_valid = recon_mask
+            recon_r0 = np.where(v_raw, np.clip(ranges_180, 0.05, rmax), rmax).astype(np.float32)
+            recon_m0 = v_raw.astype(np.uint8)
 
-        self.last_recon_r = recon_r
-        self.last_recon_mask = recon_mask
-
-        # 0b. Cap nhat odometry (uu tien ROS /odom neu co, nguoc lai dung LidarScanMatcher2D!)
         if odom_valid and odom is not None and len(odom) >= 2:
             self.odom_source = 'odom'
             yaw_val = float(odom[2]) if len(odom) >= 3 else 0.0
@@ -1437,9 +1825,34 @@ class LidarGapNavigator(object):
         elif float(self.params.get('use_scan_odom', 1.0)) >= 0.5:
             self.odom_source = 'scan_match'
             self.est_pose = self.scan_matcher.update(
-                recon_r, recon_mask, self._prev_steer, self._prev_thr, dt
+                recon_r0, recon_m0, self._prev_steer, self._prev_thr, dt
             )
             self._update_loop_tracker((self.est_pose[0], self.est_pose[1]), sim_t)
+
+        # 0b. Ban do luoi co dinh diem da quet (PersistentOccupancyMap: giu tuong 25s / 4.5m di chuyen!)
+        if float(self.params.get('use_temporal_map', 1.0)) >= 0.5 and self.odom_source != 'none':
+            fused_r, fused_m = self.temporal_map.update_and_fuse(
+                ranges_180, valid_180, self.est_pose, sim_t,
+                travel_dist_m=self.travel_dist_m,
+                max_range_m=rmax,
+                has_true_odom=(self.odom_source == 'odom'),
+            )
+            if float(self.params.get('use_scan_recon', 1.0)) >= 0.5:
+                recon_r, recon_m_interp = reconstruct_sparse_scan(
+                    fused_r, (fused_m > 0).astype(np.uint8), max_range_m=rmax
+                )
+                # Giu nguyen nhan: 1 = tia that hien tai, 3 = tia that hop nhat lich su, 2 = noi suy hinh hoc
+                recon_mask = np.where(fused_m > 0, fused_m, recon_m_interp).astype(np.uint8)
+            else:
+                recon_r, recon_mask = fused_r, fused_m
+        else:
+            recon_r, recon_mask = recon_r0, recon_m0
+
+        recon_valid = (recon_mask > 0).astype(np.uint8)
+        real_mask = (recon_mask == 1) | (recon_mask == 3)
+        self.last_recon_r = recon_r
+        self.last_recon_mask = recon_mask
+        self._dwa_intervened = False
 
         if previous_odom_source not in ('none', self.odom_source):
             self.junction_map = JunctionMap()
@@ -1495,6 +1908,9 @@ class LidarGapNavigator(object):
                 'speed_state': self._speed_state,
                 'speed_conf': self._speed_conf,
                 'speed_reason': self._speed_reason,
+                'dwa_active': bool(self._dwa_intervened),
+                'temporal_pts': int(np.sum(recon_mask == 3)),
+                'pinned_cells': int(self.temporal_map.pinned_count),
             }
 
         if self.loop_completed and float(self.params.get('stop_at_loop_end', 0.0)) >= 0.5:
@@ -1676,17 +2092,26 @@ class LidarGapNavigator(object):
                     self._prev_steer, self._prev_thr = float(s_out), float(thr)
                     return _pack_out(self.mode, s_out, thr, 0.0)
 
-        # Xet ngo cut theo scan vat ly, ke ca khi xe van dang bam huong re.
+        # Xet ngo cut theo scan vat ly (BAT BUOC co diem do THAT phia truoc -> chong bao gia khi mat tia xa!).
         m_fn_nav = np.abs(ang_deg) <= 22.0
         front_median = float(np.median(recon_r[m_fn_nav])) if np.any(m_fn_nav) else min_fn
+        front_real_cnt = int(np.sum(m_fn_nav & real_mask & (recon_r < 0.65)))
         _phys_deg, phys_gap = self._compute_ftg(recon_r, fov_override=75.0)
-        true_blocked_ahead = (
+        raw_blocked_ahead = (
             self._dead_end_cooldown_s <= 0.0
+            and front_real_cnt >= 3
             and phys_gap < 0.56
             and min_fn < 0.44
             and front_median < 0.60
             and min_l < 0.46 and min_r < 0.46
             and min_b > 0.36
+        )
+        if raw_blocked_ahead:
+            self._dead_end_confirm_hits += 1
+        else:
+            self._dead_end_confirm_hits = 0
+        true_blocked_ahead = bool(
+            raw_blocked_ahead and (self._dead_end_confirm_hits >= 2 or min_fn < 0.30)
         )
 
         # 1b. Dang re 90 deg & TIEN SAU VAO NHANH MOI sau khi lui ve Diem Neo (`BRANCH_TURN`):
@@ -1727,17 +2152,24 @@ class LidarGapNavigator(object):
                     return _pack_out(self.mode, 0.0, -0.18)
 
             # Neu trong luc cua qua sat tuong -> lui 3 nhip ngan nhung VAN GIU `_branch_turn_yaw` & `_branch_origin_xy`!
-            # Ngoai le: neu xe da thang goc voi `_branch_turn_yaw` ma van dam tuong phang (2 ben mo rong) -> bo nhanh gia!
+            # Ngoai le: neu xe da thang goc voi `_branch_turn_yaw` ma dam tuong phang (hoac dam lan 2) -> thoat nhanh gia!
             if min_fn <= rev_trig or bumper_hit:
+                if aligned:
+                    self._bt_wall_hits += 1
+                if self._bt_wall_hits >= 2 and min_l < 0.48 and min_r < 0.48 and min_b > 0.34:
+                    if self._begin_anchor_backtrack(sim_t, min_fn, phys_gap):
+                        self._bt_wall_hits = 0
+                        return _pack_out(self.mode, 0.0, -0.18)
                 self.mode = 'REVERSE_RECOVERY'
                 self._rev_elapsed = 0.0
                 self._rev_dead_end = False
-                if aligned and front_median < 0.42 and max(min_l, min_r) > 0.52:
+                if (aligned and front_median < 0.42 and max(min_l, min_r) > 0.52) or self._bt_wall_hits >= 2:
                     self.junction_map.mark_direction_blocked(
                         self._branch_origin_xy or self.est_pose[:2], self._branch_turn_yaw, max_dist=0.90
                     )
                     self._branch_turn_yaw = None
                     self._branch_origin_xy = None
+                    self._bt_wall_hits = 0
                     go_left_bt = (wide_l_nav >= wide_r_nav)
                 else:
                     go_left_bt = (yaw_err >= 0.0)
@@ -1778,7 +2210,7 @@ class LidarGapNavigator(object):
                 and self.mode in ('FTG_CRUISE', 'FTG_AVOID', 'ONNX_POLICY')
                 and self._dead_end_cooldown_s <= 0.0
                 and abs(self._prev_steer) <= 0.52):
-            det_all = self._detect_sealed_forward_pocket(recon_nav_r)
+            det_all = self._detect_sealed_forward_pocket(recon_nav_r, real_mask=real_mask)
             confirm_n = max(1, int(round(float(self.params.get('deadend_confirm_frames', 2.0)))))
             if det_all is not None:
                 # (i) Xu ly cua gia ben hong (trai / phai la ngo cut kin -> bit Tuong Ao de khong re nham!)
@@ -1891,17 +2323,21 @@ class LidarGapNavigator(object):
                             if math.radians(10.0) <= abs(rel_a) <= math.radians(115.0):
                                 turn_left = (rel_a >= 0.0)
                                 tgt_y = anc['yaw'] + (0.5 * math.pi if turn_left else -0.5 * math.pi)
-                                self._branch_turn_yaw = math.atan2(math.sin(tgt_y), math.cos(tgt_y))
-                                self._branch_origin_xy = anc['junction_xy']
-                                self._branch_turn_t = 0.0
-                                # Chon huong lui de xoay mui ve DUNG goc `_branch_turn_yaw` (khong xoay qua lo!)
+                                tgt_y = math.atan2(math.sin(tgt_y), math.cos(tgt_y))
                                 y_err_now = math.atan2(
-                                    math.sin(self._branch_turn_yaw - eyaw_c),
-                                    math.cos(self._branch_turn_yaw - eyaw_c),
+                                    math.sin(tgt_y - eyaw_c),
+                                    math.cos(tgt_y - eyaw_c),
                                 )
-                                rev_left = (y_err_now >= 0.0)
-                                self._rev_steer = float(np.clip(0.84 if rev_left else -0.84, -steer_lim, steer_lim))
-                                self._commit_steer = float(np.clip(-0.84 if rev_left else 0.84, -steer_lim, steer_lim))
+                                # Chi khoa huong nhanh moi khi xe DANG CUA vao nhanh (|y_err| >= 20 deg);
+                                # neu da thang huong tgt_y ma van dam tuong phia truoc -> khong khoa de tranh dam lap!
+                                if abs(y_err_now) >= math.radians(20.0):
+                                    self._branch_turn_yaw = tgt_y
+                                    self._branch_origin_xy = anc['junction_xy']
+                                    self._branch_turn_t = 0.0
+                                    self._bt_wall_hits = 0
+                                    rev_left = (y_err_now >= 0.0)
+                                    self._rev_steer = float(np.clip(0.84 if rev_left else -0.84, -steer_lim, steer_lim))
+                                    self._commit_steer = float(np.clip(-0.84 if rev_left else 0.84, -steer_lim, steer_lim))
                             break
                 self._log(sim_t, 'SAT TUONG (Fn=%.2fm) -> lui 3 nhip%s' % (
                     min_fn,
@@ -1913,7 +2349,7 @@ class LidarGapNavigator(object):
             return _pack_out(self.mode, 0.0, -0.18, 0.0)
 
         # 2b. Dang chay tien an toan -> ghi dau vet & tu dong dat Diem Neo khi qua nga ba/nga tu!
-        revisit = self._record_breadcrumb_and_anchor(recon_nav_r, ang_deg, sim_t)
+        revisit = self._record_breadcrumb_and_anchor(recon_nav_r, ang_deg, sim_t, recon_mask=recon_mask)
         if revisit is not None:
             anchor, open_turns = revisit
             preferred = int(round(target_deg / 90.0))
@@ -1951,6 +2387,19 @@ class LidarGapNavigator(object):
                 raw_steer = 0.65 * self._commit_steer + 0.35 * raw_steer
             elif min_fn >= 0.85:
                 self._commit_rem_s = 0.0
+
+        # 3b. Ket hop Bam Tam Hanh Lang (Corridor Wall-Line Centering) khi di thang giua 2 tuong song song:
+        #     tan dung 2 tuong vuong goc (+-50..125 deg, luon ro 90% tren Formex!) de khong bi hut vao khoang trong goc liec!
+        if (onnx_out is None
+                and float(self.params.get('use_corridor_centering', 1.0)) >= 0.5
+                and self._early_turn_rem_s <= 0.0
+                and self._commit_rem_s <= 0.0
+                and min_fn_nav > 0.72
+                and abs(target_deg) < 26.0):
+            corr_st, corr_q = self._compute_corridor_centering(recon_r, real_mask, ang_deg, ux, uy)
+            if corr_q > 0.0:
+                w_corr = 0.52 * max(0.0, 1.0 - abs(target_deg) / 26.0)
+                raw_steer = (1.0 - w_corr) * raw_steer + w_corr * corr_st
 
         # 4. Day nhe ra khoi tuong 2 ben & canh mui xe trong hanh lang hep (0.515m)
         wk = float(self.params['wall_keep_dist_m'])
@@ -2000,6 +2449,18 @@ class LidarGapNavigator(object):
             self._speed_state = 'TURN' if (min_f < avoid_d or abs(steer) > 0.45) else 'CRUISE'
             self._speed_conf = round(1.0 - min(1.0, abs(steer) / max(0.25, steer_lim)), 2)
             self._speed_reason = 'LEGACY'
+
+        # 5b. Bo phe binh an toan Ackermann DWA (rollout 0.6s) -> chong quet goc cua/vat can/chan khung sat!
+        if (float(self.params.get('use_dwa_critic', 1.0)) >= 0.5
+                and self._commit_rem_s <= 0.0
+                and (min_f < 1.05 or min(eff_l, eff_r) < 0.26)):
+            steer, thr, self._dwa_intervened = self._apply_ackermann_dwa(
+                steer, thr, recon_nav_r, recon_r, real_mask, steer_lim
+            )
+            self._prev_steer = steer
+            if self._dwa_intervened and self._speed_state == 'FAST':
+                self._speed_state = 'TURN'
+                self._speed_reason = 'DWA NE GOC / VAT CAN'
 
         self._prev_thr = thr
         if self._commit_rem_s > 0.0:

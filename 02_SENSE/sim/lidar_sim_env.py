@@ -66,22 +66,72 @@ DEFAULT_VEHICLE_SPEC = {
     'tau_steer_s': 0.09,        # Do tre servo lai
 }
 
+SENSOR_PROFILES = {
+    'ideal': {
+        'label': 'Ly tuong (360 tia sach)',
+        'realistic_noise': False,
+        'range_noise_std_m': 0.0,
+        'base_keep_prob': 1.0,
+        'grazing_angle_deg': 0.0,
+        'grazing_width_deg': 4.0,
+        'grazing_drop_max': 0.0,
+        'range_fade_start_m': 4.0,
+        'range_fade_span_m': 1.5,
+        'range_fade_max': 0.0,
+        'sector_drop_prob': 0.0,
+    },
+    'reallife_formex': {
+        'label': 'Thuc te Formex (150-200 pts, goc liec 41 deg)',
+        'realistic_noise': True,
+        'range_noise_std_m': 0.010,
+        'base_keep_prob': 0.72,
+        'grazing_angle_deg': 41.0,
+        'grazing_width_deg': 4.2,
+        'grazing_drop_max': 0.96,
+        'range_fade_start_m': 2.30,
+        'range_fade_span_m': 1.55,
+        'range_fade_max': 0.65,
+        'sector_drop_prob': 0.05,
+    },
+    'reallife_extreme': {
+        'label': 'Thuc te yeu nang (87-160 pts, rung sector)',
+        'realistic_noise': True,
+        'range_noise_std_m': 0.014,
+        'base_keep_prob': 0.62,
+        'grazing_angle_deg': 45.5,
+        'grazing_width_deg': 3.5,
+        'grazing_drop_max': 0.98,
+        'range_fade_start_m': 1.85,
+        'range_fade_span_m': 1.25,
+        'range_fade_max': 0.80,
+        'sector_drop_prob': 0.14,
+    },
+}
+
 DEFAULT_SENSOR_SPEC = {
-    'hz': 7.81,                 # Do thuc te tren RPLIDAR A1M8 jetracer_04
+    'hz': 7.81,                 # Do thuc te tren RPLIDAR A1M8 jetracer_04 / data_lidar_reallife
     'n_raw_rays': 360,
     'n_canonical': 180,
     'min_range_m': 0.14,
     'max_range_m': 4.0,
-    'range_noise_std_m': 0.008, # Tinh do thuc te = 0.0056m, khi chay ~0.008m
-    'poisson_keep_prob': 0.74,  # ~62-70% bin co tia sau khi min-pool + goc liec
-    'grazing_angle_deg': 24.0,  # Goc liec < 24 deg tren tuong formex trang bi mat tia
-    'grazing_drop_max': 0.78,
+    'sensor_profile': 'reallife_formex',
+    'range_noise_std_m': 0.010, # Nhieu thuc te khi chay (~1.0 cm)
+    'poisson_keep_prob': 0.72,  # Giu tuong thich nguoc; dung base_keep_prob cho mo hinh Formex
+    'base_keep_prob': 0.72,     # ~88-90% bin vuong goc hop le, 150-200 pts tho/vong
+    'grazing_angle_deg': 41.0,  # Tuong formex trang bong mat tia manh khi goc toi < ~41 deg!
+    'grazing_width_deg': 4.2,
+    'grazing_drop_max': 0.96,
+    'range_fade_start_m': 2.30, # Suy hao tin hieu tren 2.3m (khop data_lidar_reallife)
+    'range_fade_span_m': 1.55,
+    'range_fade_max': 0.65,
+    'sector_drop_prob': 0.05,   # Xac suat rung 1 sector 26-48 deg (RPLIDAR A1M8 jitter)
     'angle_offset_deg': 0.0,
     'realistic_noise': True,
 }
 
 SCENARIO_NAMES = [
     'photo_single_loop',
+    'reallife_formex_track',
     'photo_layout',
     'clean_outer',
     'cap1_static',
@@ -554,6 +604,42 @@ def build_scenario(name='photo_single_loop', seed=42, dims=None):
             name='photo_single_loop', width_m=W, height_m=H, start_pose=start,
             islands=islands, barriers=barriers, circles=frame_poles, waypoints=wps,
             description='Bo cuc anh sa ban thi (1 vong don khep kin ~15.5m: hanh lang 0.725m + 0.515m + khung sat 4 chan).'
+        )
+
+    if name == 'reallife_formex_track':
+        # Tai tao 1:1 sa ban thuc te trong bo anh `data_lidar_reallife`:
+        # - 4 goc ngoai vat cheo 45 deg (tuong formex trang goc do-trang nhu anh chup thuc te),
+        # - Vach chan ngan sau nga ba duoi (w3 ~0.68m), w1 & w2 chan cross1, w4/w5/w6/w_rb.
+        ch = 0.42
+        corner_chamfers = [
+            (0.0, ch, ch, 0.0),
+            (W - ch, 0.0, W, ch),
+            (W, H - ch, W - ch, H),
+            (ch, H, 0.0, H - ch),
+        ]
+        barriers = [
+            w1_left_mid,
+            (m['x_c0_1'], m['y_t0'] + 0.12, m['x_c1_0'], m['y_t0'] + 0.12),
+            (m['x_c1_0'] + 0.68, 0.0, m['x_c1_0'] + 0.68, m['y_b0']),
+            w4_bot_c2,
+            w5_top_c2,
+            w6_left_entry,
+            (m['x_c2_1'], m['y_b1'], W, m['y_b1']),
+        ]
+        start = (m['x_mid_left'] + 0.45, m['y_mid_bot'], 0.0)
+        wps = [
+            (m['x_mid_cross1'], m['y_mid_bot']),
+            (m['x_mid_cross1'], m['y_mid_center']),
+            (m['x_mid_cross2'], m['y_mid_center']),
+            (m['x_mid_right'], m['y_mid_top']),
+            (m['x_mid_left'], m['y_mid_top']),
+            (m['x_mid_left'], m['y_mid_bot']),
+        ]
+        return TrackMap(
+            name='reallife_formex_track', width_m=W, height_m=H, start_pose=start,
+            islands=islands, barriers=barriers, extra_segments=corner_chamfers,
+            circles=frame_poles, waypoints=wps,
+            description='Sa ban Formex thuc te (data_lidar_reallife): 4 goc ngoai vat 45 deg + vach chan that.'
         )
 
     if name == 'photo_layout':
@@ -1129,27 +1215,52 @@ class LidarSimEnv(object):
         if vehicle_spec:
             self.base_vehicle.update(vehicle_spec)
         self.base_sensor = dict(DEFAULT_SENSOR_SPEC)
+        self._explicit_sensor_keys = set()
         if sensor_spec:
+            if 'sensor_profile' in sensor_spec and sensor_spec['sensor_profile'] in SENSOR_PROFILES:
+                for k, v in SENSOR_PROFILES[sensor_spec['sensor_profile']].items():
+                    if k != 'label':
+                        self.base_sensor[k] = v
             self.base_sensor.update(sensor_spec)
+            self._explicit_sensor_keys = set(k for k in sensor_spec.keys() if k != 'sensor_profile')
+        self.last_raw_pts = 0
 
         self._custom_map = track_map
         self.rng = np.random.RandomState(self.seed)
         self._angles_180_deg = canonical_angles_deg(int(self.base_sensor['n_canonical']))
         self.reset(scenario=self.scenario, seed=self.seed)
 
+    def apply_sensor_profile(self, profile_name):
+        prof = SENSOR_PROFILES.get(str(profile_name or 'reallife_formex'))
+        if prof is None:
+            return False
+        self.base_sensor['sensor_profile'] = str(profile_name)
+        for k, v in prof.items():
+            if k != 'label':
+                self.base_sensor[k] = v
+        self.sen = dict(self.base_sensor)
+        return True
+
     def _apply_domain_randomization(self):
         self.veh = dict(self.base_vehicle)
         self.sen = dict(self.base_sensor)
+        prof_name = self.sen.get('sensor_profile')
+        if prof_name in SENSOR_PROFILES:
+            for k, v in SENSOR_PROFILES[prof_name].items():
+                if k != 'label' and k not in self._explicit_sensor_keys:
+                    self.sen[k] = v
         if self.domain_randomization:
             self.veh['v_gain_fwd'] *= float(self.rng.uniform(0.88, 1.12))
             self.veh['v_gain_rev'] *= float(self.rng.uniform(0.88, 1.12))
             self.veh['max_steer_deg'] *= float(self.rng.uniform(0.92, 1.08))
             self.veh['tau_v_s'] = float(self.rng.uniform(0.08, 0.22))
             self.veh['tau_steer_s'] = float(self.rng.uniform(0.05, 0.15))
-            self.sen['range_noise_std_m'] = float(self.rng.uniform(0.005, 0.022))
-            self.sen['poisson_keep_prob'] = float(self.rng.uniform(0.62, 0.92))
-            self.sen['grazing_angle_deg'] = float(self.rng.uniform(16.0, 29.0))
-            self.sen['grazing_drop_max'] = float(self.rng.uniform(0.50, 0.85))
+            self.sen['range_noise_std_m'] = float(self.rng.uniform(0.007, 0.018))
+            self.sen['base_keep_prob'] = float(self.rng.uniform(0.62, 0.84))
+            self.sen['grazing_angle_deg'] = float(self.rng.uniform(36.0, 46.0))
+            self.sen['grazing_drop_max'] = float(self.rng.uniform(0.88, 0.98))
+            self.sen['range_fade_start_m'] = float(self.rng.uniform(1.90, 2.65))
+            self.sen['sector_drop_prob'] = float(self.rng.uniform(0.03, 0.12))
             self.sen['angle_offset_deg'] = float(self.rng.uniform(-2.5, 2.5))
 
     def reset(self, scenario=None, seed=None, start_pose=None, keep_track=False):
@@ -1335,35 +1446,50 @@ class LidarSimEnv(object):
 
         raw = np.where((best_t >= rmin) & (best_t <= rmax), best_t, np.inf).astype(np.float32)
 
-        # 3. Mo phong nhieu & mat tia thuc te cua RPLIDAR A1M8 tren formex trang
+        # 3. Mo phong nhieu & mat tia thuc te cua RPLIDAR A1M8 tren formex trang (khop data_lidar_reallife!)
         if bool(self.sen.get('realistic_noise', True)):
-            sigma = float(self.sen['range_noise_std_m'])
+            sigma = float(self.sen.get('range_noise_std_m', 0.010))
             if sigma > 0.0:
                 valid_mask = np.isfinite(raw)
                 noise = self.rng.normal(0.0, sigma, size=n_rays).astype(np.float32)
                 raw = np.where(valid_mask, np.clip(raw + noise, rmin, rmax), np.inf)
 
-            # Mat tia do goc liec (grazing specular reflection)
-            g_deg = float(self.sen.get('grazing_angle_deg', 24.0))
-            g_max = float(self.sen.get('grazing_drop_max', 0.78))
+            # (a) Mat tia phan xa guong goc liec tren tuong formex trang bong (sigmoid doc quanh ~41-45 deg)
+            g_deg = float(self.sen.get('grazing_angle_deg', 41.0))
+            g_wid = max(1.0, float(self.sen.get('grazing_width_deg', 4.2)))
+            g_max = float(self.sen.get('grazing_drop_max', 0.96))
             if g_deg > 1.0 and g_max > 0.0:
-                sin_th = math.sin(math.radians(g_deg))
-                drop_p = np.where(
-                    best_sin_inc < sin_th,
-                    g_max * (1.0 - best_sin_inc / max(1e-4, sin_th)),
-                    0.0,
-                )
-                grazing_drop = self.rng.rand(n_rays) < drop_p
-                raw = np.where(grazing_drop, np.inf, raw)
+                inc_deg = np.degrees(np.arcsin(np.clip(best_sin_inc, 0.0, 1.0)))
+                p_graz = g_max / (1.0 + np.exp(np.clip((inc_deg - g_deg) / g_wid, -20.0, 20.0)))
+            else:
+                p_graz = np.zeros(n_rays, dtype=np.float32)
 
-            # Thua tia Poisson (RPLIDAR A1M8 ~170-200 pts/vong -> ~62-72% valid tren 180 bin)
-            keep_p = float(self.sen.get('poisson_keep_prob', 0.74))
-            if keep_p < 0.999:
-                # Moi 2 tia tho gom vao 1 bin 2 deg -> xac suat giu 1 tia tho p_ray sao cho
-                # 1 - (1 - p_ray)^2 = keep_p => p_ray = 1 - sqrt(1 - keep_p)
-                p_ray = 1.0 - math.sqrt(max(0.0, 1.0 - keep_p))
-                sparse_drop = self.rng.rand(n_rays) > p_ray
-                raw = np.where(sparse_drop, np.inf, raw)
+            # (b) Suy hao tin hieu theo khoang cach (> 2.3m bat dau thua tia)
+            rf_start = float(self.sen.get('range_fade_start_m', 2.30))
+            rf_span = max(0.2, float(self.sen.get('range_fade_span_m', 1.55)))
+            rf_max = float(self.sen.get('range_fade_max', 0.65))
+            if rf_max > 0.0:
+                safe_r = np.where(np.isfinite(raw), raw, rmax)
+                p_range = np.clip((safe_r - rf_start) / rf_span, 0.0, rf_max)
+            else:
+                p_range = np.zeros(n_rays, dtype=np.float32)
+
+            # (c) Ty le giu tia goc vuong + tong hop xac suat mat tia tung tia tho
+            base_keep = float(self.sen.get('base_keep_prob', self.sen.get('poisson_keep_prob', 0.72)))
+            drop_p = 1.0 - base_keep * (1.0 - p_graz) * (1.0 - p_range)
+            drop_mask = self.rng.rand(n_rays) < drop_p
+
+            # (d) Rung sector ngau nhien (26-50 deg) mo phong loi goi/motor RPLIDAR A1M8 (vd scan 87 pts)
+            sec_p = float(self.sen.get('sector_drop_prob', 0.05))
+            if sec_p > 0.0 and self.rng.rand() < sec_p:
+                s0 = int(self.rng.randint(0, n_rays))
+                slen = int(self.rng.randint(26, 52))
+                for k in range(slen):
+                    drop_mask[(s0 + k) % n_rays] = True
+
+            raw = np.where(drop_mask, np.inf, raw)
+
+        self.last_raw_pts = int(np.sum(np.isfinite(raw)))
 
         r180, v180 = resample_scan_minpool(
             raw,
@@ -1537,5 +1663,7 @@ class LidarSimEnv(object):
             'loop_completed': self.loop_completed,
             'ranges_180': [round(float(v), 3) for v in self.last_ranges_180],
             'valid_180': [int(v) for v in self.last_valid_180],
+            'raw_pts': int(getattr(self, 'last_raw_pts', 0)),
+            'sensor_profile': str(self.sen.get('sensor_profile', 'reallife_formex')),
             'trajectory': self.trajectory[-500:],
         }
