@@ -100,6 +100,8 @@
         </div>
         <div class="legend">
           <span><i class="dot" style="background:#22c55e"></i>Tia LiDAR that</span>
+          <span><i class="dot" style="background:#a3e635"></i>Đoạn tường nối thẳng 0°/90° (Manhattan)</span>
+          <span><i class="dot" style="background:#f43f5e"></i>Ngõ cụt chữ U 3 mặt kín</span>
           <span><i class="dot" style="background:#38bdf8"></i>Tường cố định đang quét</span>
           <span><i class="dot" style="background:#2dd4bf"></i>Bản đồ đã lưu tại ngã ba (A1/A2)</span>
           <span><i class="dot" style="background:#f59e0b"></i>Tuong tai tao</span>
@@ -173,6 +175,7 @@
         </select>
       </div>
       <label class="chk"><input type="checkbox" id="chk-temporal" checked onchange="syncFlags()"> Cố định điểm tường đã quét lên Map (Log-Odds 20s / 2.0m)</label>
+      <label class="chk"><input type="checkbox" id="chk-manhattan" checked onchange="syncFlags()"> Nối đoạn tường thẳng vuông góc 0°/90° + nhận chữ U 3 mặt</label>
       <label class="chk"><input type="checkbox" id="chk-centering" checked onchange="syncFlags()"> Bám tâm 2 tường song song (Corridor Centering)</label>
       <label class="chk"><input type="checkbox" id="chk-dwa" checked onchange="syncFlags()"> Phê bình cung Ackermann DWA (chống quẹt góc/vật cản)</label>
       <label class="chk"><input type="checkbox" id="chk-anchor" checked onchange="syncFlags()"> Checkpoint, bộ nhớ ngã ba và tường ảo (chỉ cắm khi vào gần xác nhận cụt)</label>
@@ -445,6 +448,10 @@ function syncSliders(params) {
   if (chkTmp && params.use_temporal_map !== undefined) {
     chkTmp.checked = Number(params.use_temporal_map) >= 0.5;
   }
+  const chkMan = document.getElementById('chk-manhattan');
+  if (chkMan && params.use_manhattan_lines !== undefined) {
+    chkMan.checked = Number(params.use_manhattan_lines) >= 0.5;
+  }
   const chkCtr = document.getElementById('chk-centering');
   if (chkCtr && params.use_corridor_centering !== undefined) {
     chkCtr.checked = Number(params.use_corridor_centering) >= 0.5;
@@ -487,6 +494,7 @@ function syncFlags() {
     action:'set_flags',
     sensor_profile: spEl ? spEl.value : 'reallife_formex',
     use_temporal_map: document.getElementById('chk-temporal').checked,
+    use_manhattan_lines: document.getElementById('chk-manhattan').checked,
     use_corridor_centering: document.getElementById('chk-centering').checked,
     use_dwa_critic: document.getElementById('chk-dwa').checked,
     use_anchor_memory: document.getElementById('chk-anchor').checked,
@@ -540,7 +548,7 @@ async function applyPreset(key) {
   if (!pre) return;
   const spEl = document.getElementById('sel-sensor-profile');
   if (spEl) spEl.value = pre.sensor_profile;
-  ['chk-temporal','chk-centering','chk-dwa','chk-anchor','chk-adapt-spd'].forEach(id => {
+  ['chk-temporal','chk-manhattan','chk-centering','chk-dwa','chk-anchor','chk-adapt-spd'].forEach(id => {
     const c = document.getElementById(id);
     if (c) c.checked = true;
   });
@@ -552,6 +560,7 @@ async function applyPreset(key) {
     action:'set_flags',
     sensor_profile: pre.sensor_profile,
     use_temporal_map: true,
+    use_manhattan_lines: true,
     use_corridor_centering: true,
     use_dwa_critic: true,
     use_anchor_memory: true,
@@ -1038,6 +1047,21 @@ function drawTrackAndCar(st) {
     }
   }
 
+  // Cac doan tuong thang vuong goc 0/90 deg DA NOI tu cham LiDAR (Manhattan - xanh la ma #a3e635)
+  if (st.manhattan_segs && st.manhattan_segs.length) {
+    ctx.strokeStyle = 'rgba(163,230,53,0.85)'; ctx.lineWidth = 2.6;
+    for (const [x0, y0, x1, y1] of st.manhattan_segs) {
+      ctx.beginPath(); ctx.moveTo(mx(x0), my(y0)); ctx.lineTo(mx(x1), my(y1)); ctx.stroke();
+    }
+  }
+  // 3 vach tuong cua NGO CUT CHU U KIN phia truoc (vien hong do #f43f5e noi bat!)
+  if (st.u_pocket_segs && st.u_pocket_segs.length) {
+    ctx.strokeStyle = '#f43f5e'; ctx.lineWidth = 4.2;
+    for (const [x0, y0, x1, y1] of st.u_pocket_segs) {
+      ctx.beginPath(); ctx.moveTo(mx(x0), my(y0)); ctx.lineTo(mx(x1), my(y1)); ctx.stroke();
+    }
+  }
+
   // Tuong Ao khoa nhanh cut (vach tim magenta noi bat!)
   if (st.virtual_walls && st.virtual_walls.length) {
     ctx.strokeStyle = '#e879f9'; ctx.lineWidth = 4; ctx.setLineDash([7, 4]);
@@ -1231,7 +1255,7 @@ function drawReplayTraj(rp) {
   ctx.fillText('Quy dao Scan-Match tu du lieu that: ' + rp.session, 14, 22);
 }
 
-function drawEgoRadar(rRaw, vRaw, rRec, mRec, targetDeg, humanSteer) {
+function drawEgoRadar(rRaw, vRaw, rRec, mRec, targetDeg, humanSteer, manSegs, uSegs) {
   const cv = document.getElementById('cv-radar');
   const [Wpx, Hpx] = resizeCanvas(cv);
   const ctx = cv.getContext('2d');
@@ -1269,6 +1293,26 @@ function drawEgoRadar(rRaw, vRaw, rRec, mRec, targetDeg, humanSteer) {
         ctx.fillStyle = 'rgba(245,158,11,0.55)';
         ctx.fillRect(px - 1.4, py - 1.4, 2.8, 2.8);
       }
+    }
+  }
+
+  // Ve cac doan tuong thang Manhattan da noi tren Ego-Radar (xanh la ma #a3e635 & chu U kin #f43f5e)
+  if (manSegs && manSegs.length) {
+    ctx.strokeStyle = 'rgba(163,230,53,0.78)'; ctx.lineWidth = 2.2;
+    for (const [x0, y0, x1, y1] of manSegs) {
+      ctx.beginPath();
+      ctx.moveTo(cx - y0 * sc, cy - x0 * sc);
+      ctx.lineTo(cx - y1 * sc, cy - x1 * sc);
+      ctx.stroke();
+    }
+  }
+  if (uSegs && uSegs.length) {
+    ctx.strokeStyle = '#f43f5e'; ctx.lineWidth = 3.6;
+    for (const [x0, y0, x1, y1] of uSegs) {
+      ctx.beginPath();
+      ctx.moveTo(cx - y0 * sc, cy - x0 * sc);
+      ctx.lineTo(cx - y1 * sc, cy - x1 * sc);
+      ctx.stroke();
     }
   }
 
@@ -1379,7 +1423,7 @@ function updateUI(data) {
   document.getElementById('m-prog').textContent = `${Math.round(s.wp_progress*100)}% | ${s.sim_t.toFixed(1)}s`;
 
   drawTrackAndCar(s);
-  drawEgoRadar(s.ranges_180, s.valid_180, s.recon_180, s.recon_mask, s.target_deg, null);
+  drawEgoRadar(s.ranges_180, s.valid_180, s.recon_180, s.recon_mask, s.target_deg, null, s.manhattan_segs_ego, s.u_pocket_segs_ego);
   renderLog(s.event_log || []);
 }
 

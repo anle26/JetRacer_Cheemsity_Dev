@@ -61,7 +61,7 @@ def test_scenarios_and_raycaster():
 def test_anchor_backtrack_and_virtual_wall():
     for sc in ('t_junction_deep_deadend', 'obstacle_blocked_reroute', 'multi_deadend_maze', 'l_bend_deadend_map', 'random_maze_unseen'):
         env = LidarSimEnv(sc, seed=42, max_steps=1450)
-        nav = LidarGapNavigator({'use_anchor_memory': 1.0, 'use_deadend_lookahead': 0.0})
+        nav = LidarGapNavigator({'use_anchor_memory': 1.0, 'use_deadend_lookahead': 0.0, 'use_manhattan_lines': 0.0})
         obs = env.reset(sc, seed=42)
         stops = []
         last_mode = None
@@ -484,7 +484,7 @@ def test_three_way_fake_turns_and_multilevel_dfs():
     assert 'CUA GIA BEN TRAI' in logs2 and 'CUA GIA BEN PHAI' in logs2, logs2
     assert ('tiep tuc lui DFS' in logs2 or 'nhan lai nga ba' in logs2), logs2
 
-    # 3. Vach w3 dat xa (x=5.60, tat lookahead de ep di qua ca A1 va A2) -> phai lui DFS da cap A2 -> A1 va ve dich!
+    # 3. Vach w3 dat xa (x=5.60, tat lookahead/manhattan de ep di qua ca A1 va A2) -> phai lui DFS da cap A2 -> A1 va ve dich!
     env3 = LidarSimEnv('t_junction_deep_deadend', seed=42, max_steps=1600)
     env3.reset('t_junction_deep_deadend', seed=42)
     env3.track.barriers = [
@@ -496,7 +496,7 @@ def test_three_way_fake_turns_and_multilevel_dfs():
     env3.track.rebuild_geometry()
     env3.refresh_sensor_after_map_edit()
     obs = env3._get_obs()
-    nav3 = LidarGapNavigator(params={'use_deadend_lookahead': 0.0})
+    nav3 = LidarGapNavigator(params={'use_deadend_lookahead': 0.0, 'use_manhattan_lines': 0.0})
     for _ in range(1600):
         out = nav3.step(obs['ranges_180'], obs['valid_180'], env3.dt, obs['sim_t'])
         obs, _r, done, info = env3.step((out['steer'], out['throttle']))
@@ -539,7 +539,7 @@ def test_reallife_weak_formex_lidar_hybrid_v3():
     fr2, fm2 = pmap.update_and_fuse(r_blind, v_blind, (0.0, 0.0, 0.5 * math.pi), sim_t=7.8, travel_dist_m=0.55)
     assert fm2[45] == 3 and abs(float(fr2[45]) - 2.00) < 0.06, (int(fm2[45]), float(fr2[45]))
 
-    # 2. Chay vong kin tren 4 kich ban kho voi LiDAR Formex yeu nang (reallife_extreme)
+    # 2. Chay vong kin tren 5 kich ban kho voi LiDAR Formex yeu nang (reallife_extreme)
     for sc in ('reallife_formex_track', 'photo_t_deadend_branch2', 'photo_layout', 'slalom_narrow', 't_junction_deep_deadend'):
         env = LidarSimEnv(sc, seed=42, max_steps=1600, sensor_spec={'sensor_profile': 'reallife_extreme'})
         obs = env.reset(sc, seed=42)
@@ -547,24 +547,35 @@ def test_reallife_weak_formex_lidar_hybrid_v3():
         nav = LidarGapNavigator(params=p)
         tmp_used = 0
         pinned_max = 0
-        saved_snap_max = 0
+        man_segs_max = 0
         for _ in range(1600):
             out = nav.step(obs['ranges_180'], obs['valid_180'], env.dt, obs['sim_t'])
             if out.get('temporal_pts', 0) > 0:
                 tmp_used += 1
             pinned_max = max(pinned_max, int(out.get('pinned_cells', 0)))
-            for a in nav.anchors:
-                saved_snap_max = max(saved_snap_max, len(a.get('map_snapshot', [])))
+            man_segs_max = max(man_segs_max, len(nav.last_manhattan_segs))
             obs, _r, done, info = env.step((out['steer'], out['throttle']))
             if done:
                 break
         assert info['loop_completed'] and info['collision_count'] == 0, (sc, info)
-        assert tmp_used >= 20 and pinned_max >= 30, (sc, tmp_used, pinned_max)
-        if sc == 'photo_t_deadend_branch2':
-            logs_p = ' | '.join(e['msg'] for e in nav.event_log)
-            assert saved_snap_max >= 20, (sc, saved_snap_max)
-            assert 'nap ' in logs_p and 'diem map' in logs_p, logs_p
-    print('[OK] test_reallife_weak_formex_lidar_hybrid_v3 (PersistentMap 20s pin + JunctionMap snapshot/restore + reallife_extreme 0 col)')
+        assert tmp_used >= 20 and pinned_max >= 30 and man_segs_max >= 3, (sc, tmp_used, pinned_max, man_segs_max)
+
+    # 3. Kiem thu rieng nhanh du phong (tat Manhattan U-pocket): luu & nap lai ban do nga ba A1 tren photo_t_deadend_branch2
+    env_fb = LidarSimEnv('photo_t_deadend_branch2', seed=42, max_steps=1600, sensor_spec={'sensor_profile': 'reallife_extreme'})
+    obs_fb = env_fb.reset('photo_t_deadend_branch2', seed=42)
+    nav_fb = LidarGapNavigator(params={'use_manhattan_lines': 0.0, 'use_deadend_lookahead': 0.0})
+    saved_snap_max = 0
+    for _ in range(1600):
+        out_fb = nav_fb.step(obs_fb['ranges_180'], obs_fb['valid_180'], env_fb.dt, obs_fb['sim_t'])
+        for a in nav_fb.anchors:
+            saved_snap_max = max(saved_snap_max, len(a.get('map_snapshot', [])))
+        obs_fb, _r, done_fb, info_fb = env_fb.step((out_fb['steer'], out_fb['throttle']))
+        if done_fb:
+            break
+    logs_fb = ' | '.join(e['msg'] for e in nav_fb.event_log)
+    assert info_fb['loop_completed'] and info_fb['collision_count'] == 0, (info_fb, logs_fb)
+    assert saved_snap_max >= 20 and ('nap ' in logs_fb and 'diem map' in logs_fb), (saved_snap_max, logs_fb)
+    print('[OK] test_reallife_weak_formex_lidar_hybrid_v3 (PersistentMap + Manhattan 0/90 walls + JunctionMap snapshot/restore + reallife_extreme 0 col)')
 
 
 def main():

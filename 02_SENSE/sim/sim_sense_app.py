@@ -485,6 +485,31 @@ class SimSenseEngine(object):
                 [_to_w(px, py)[0], _to_w(px, py)[1], lo]
                 for px, py, lo in pinned_local
             ]
+            # Chuyen cac doan tuong thang Manhattan (0/90 deg) da noi tu he xe sang toa do ban do 2D
+            cx_v, cy_v, cyaw_v = self.env.x, self.env.y, self.env.yaw
+            cv_c, sv_c = math.cos(cyaw_v), math.sin(cyaw_v)
+            def _veh_to_w(vx, vy):
+                return (round(cx_v + vx * cv_c - vy * sv_c, 3), round(cy_v + vx * sv_c + vy * cv_c, 3))
+            st['manhattan_segs'] = [
+                [_veh_to_w(s[0], s[1])[0], _veh_to_w(s[0], s[1])[1],
+                 _veh_to_w(s[2], s[3])[0], _veh_to_w(s[2], s[3])[1], s[4]]
+                for s in getattr(self.nav, 'last_manhattan_segs', [])
+            ]
+            st['manhattan_segs_ego'] = [
+                [round(float(s[0]), 3), round(float(s[1]), 3),
+                 round(float(s[2]), 3), round(float(s[3]), 3), s[4]]
+                for s in getattr(self.nav, 'last_manhattan_segs', [])
+            ]
+            st['u_pocket_segs'] = [
+                [_veh_to_w(s[0], s[1])[0], _veh_to_w(s[0], s[1])[1],
+                 _veh_to_w(s[2], s[3])[0], _veh_to_w(s[2], s[3])[1]]
+                for s in getattr(self.nav, 'last_u_pocket_segs', [])
+            ]
+            st['u_pocket_segs_ego'] = [
+                [round(float(s[0]), 3), round(float(s[1]), 3),
+                 round(float(s[2]), 3), round(float(s[3]), 3)]
+                for s in getattr(self.nav, 'last_u_pocket_segs', [])
+            ]
             return {
                 'mode': self.mode,
                 'running': self.running,
@@ -587,6 +612,8 @@ class SimSenseEngine(object):
                     self.nav.update_params({'use_adaptive_speed': 1.0 if body['use_adaptive_speed'] else 0.0})
                 if 'use_temporal_map' in body:
                     self.nav.update_params({'use_temporal_map': 1.0 if body['use_temporal_map'] else 0.0})
+                if 'use_manhattan_lines' in body:
+                    self.nav.update_params({'use_manhattan_lines': 1.0 if body['use_manhattan_lines'] else 0.0})
                 if 'use_corridor_centering' in body:
                     self.nav.update_params({'use_corridor_centering': 1.0 if body['use_corridor_centering'] else 0.0})
                 if 'use_dwa_critic' in body:
