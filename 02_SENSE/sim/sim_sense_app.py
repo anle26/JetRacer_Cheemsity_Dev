@@ -47,6 +47,7 @@ from sim.lidar_sim_env import (  # noqa: E402
     calibrate_from_dataset,
 )
 from smart_city.decide import (  # noqa: E402
+    CameraLowObstacleTracker,
     DecideCamPrimaryArbitrator,
     DecideTrafficLightGate,
     load_decide_config,
@@ -223,6 +224,7 @@ class SimSenseEngine(object):
             init_tl = {}
         self.tl_gate = DecideTrafficLightGate(params=init_tl)
         self.cam_arb = DecideCamPrimaryArbitrator(params=init_tl)
+        self.low_obs_tracker = CameraLowObstacleTracker(params=init_tl)
         for k_cd in ('use_cam_deadend', 'cam_deadend_min_dist_m', 'cam_deadend_max_dist_m', 'cam_deadend_confirm_hits'):
             if k_cd in init_tl:
                 self.nav.update_params({k_cd: init_tl[k_cd]})
@@ -303,14 +305,20 @@ class SimSenseEngine(object):
         self.nav.reset()
         self.tl_gate.reset()
         self.cam_arb.reset()
+        self.low_obs_tracker.reset()
         self._last_tl_ev_n = 0
         self._demo_turn_pending = self.env.scenario == A2_LEFT_DEADEND
         self._est_world_traj = [(round(self.env.start_x, 3), round(self.env.start_y, 3))]
         t0 = time.perf_counter()
         gate0 = self.tl_gate.update(obs.get('tl_dets', []), self.env.dt, obs['sim_t'])
         self._last_tl_gate_out = gate0
+        fused_r0, fused_v0, cam_obs0 = self.low_obs_tracker.update_and_fuse(
+            obs.get('cam_low_obs', []), obs['ranges_180'], obs['valid_180'],
+            self.nav.est_pose, obs['sim_t'],
+            max_range_m=float(self.nav.params.get('max_range_m', 4.0)),
+        )
         lidar_out0 = self.nav.step(
-            obs['ranges_180'], obs['valid_180'], self.env.dt, obs['sim_t'],
+            fused_r0, fused_v0, self.env.dt, obs['sim_t'],
             odom=obs['odom'] if self.use_true_odom else None,
             odom_valid=self.use_true_odom,
             external_stop=gate0['stop'],
@@ -322,6 +330,7 @@ class SimSenseEngine(object):
             self.nav, lidar_out0, gate0, self.env.dt, obs['sim_t'],
             cam_wall_rays=obs.get('cam_wall_rays'),
             cam_wall_angles=obs.get('cam_wall_angles'),
+            cam_low_obs_veh=cam_obs0,
         )
         self._last_infer_ms = (time.perf_counter() - t0) * 1000.0
 
@@ -357,8 +366,13 @@ class SimSenseEngine(object):
             for ev in self.tl_gate.event_log[self._last_tl_ev_n:]:
                 self.nav._log(ev['t'], ev['msg'])
             self._last_tl_ev_n = len(self.tl_gate.event_log)
+        fused_r, fused_v, cam_obs_veh = self.low_obs_tracker.update_and_fuse(
+            obs.get('cam_low_obs', []), obs['ranges_180'], obs['valid_180'],
+            self.nav.est_pose, obs['sim_t'],
+            max_range_m=float(self.nav.params.get('max_range_m', 4.0)),
+        )
         lidar_out = self.nav.step(
-            obs['ranges_180'], obs['valid_180'], self.env.dt, obs['sim_t'],
+            fused_r, fused_v, self.env.dt, obs['sim_t'],
             odom=obs['odom'] if self.use_true_odom else None,
             odom_valid=self.use_true_odom,
             external_stop=gate['stop'],
@@ -370,6 +384,7 @@ class SimSenseEngine(object):
             self.nav, lidar_out, gate, self.env.dt, obs['sim_t'],
             cam_wall_rays=obs.get('cam_wall_rays'),
             cam_wall_angles=obs.get('cam_wall_angles'),
+            cam_low_obs_veh=cam_obs_veh,
         )
         self._last_infer_ms = (time.perf_counter() - t0) * 1000.0
         self._last_nav_out = nav_out
@@ -423,7 +438,7 @@ class SimSenseEngine(object):
         with self.lock:
             self.policies = self._discover_policies()
             merged_params = dict(self.nav.params)
-            for k_c in ('use_cam_primary', 'v_cam_fast', 'v_cam_corner', 'v_cam_avoid', 'lidar_avoid_trigger_m'):
+            for k_c in ('use_cam_primary', 'v_cam_fast', 'v_cam_corner', 'v_cam_avoid', 'lidar_avoid_trigger_m', 'use_cam_low_obs'):
                 if k_c in self.cam_arb.params:
                     merged_params[k_c] = self.cam_arb.params[k_c]
             return {
@@ -573,6 +588,12 @@ class SimSenseEngine(object):
             st['cam_deadend_active'] = bool(getattr(self.nav, 'last_cam_deadend_active', False))
             st['cam_deadend_triggers'] = int(getattr(self.nav, 'cam_deadend_triggers', 0))
             st['use_cam_primary'] = float(self.cam_arb.params.get('use_cam_primary', 1.0)) >= 0.5
+            st['use_cam_low_obs'] = float(self.low_obs_tracker.params.get('use_cam_low_obs', 1.0)) >= 0.5
+            st['cam_low_obs_veh'] = list(self.low_obs_tracker.last_veh_obs)
+            st['cam_low_obs_world'] = [
+                list(_veh_to_w(o['lx'], o['ly'])) + [o['r']]
+                for o in self.low_obs_tracker.last_veh_obs
+            ]
             st['control_owner'] = str(out.get('control_owner', self.cam_arb.owner))
             cd = out.get('cam_drive') or self.cam_arb.last_cam_drive
             # Chieu 61 tia ranh gioi mat duong BEV (he xe) + duong tam Pure Pursuit de ve man hinh Camera BEV & FPV 3D!
@@ -715,6 +736,7 @@ class SimSenseEngine(object):
                 self.nav.update_params(updates)
                 self.tl_gate.update_params(updates)
                 self.cam_arb.update_params(updates)
+                self.low_obs_tracker.update_params(updates)
                 if 'cam_deadend_max_dist_m' in updates or 'cam_deadend_min_dist_m' in updates:
                     self.env.cam_deadend_min_dist_m = float(self.nav.params.get('cam_deadend_min_dist_m', 0.45))
                     self.env.cam_deadend_max_dist_m = float(self.nav.params.get('cam_deadend_max_dist_m', 2.25))
@@ -760,6 +782,11 @@ class SimSenseEngine(object):
                     val_cp = 1.0 if body['use_cam_primary'] else 0.0
                     self.tl_gate.update_params({'use_cam_primary': val_cp})
                     self.cam_arb.update_params({'use_cam_primary': val_cp})
+                if 'use_cam_low_obs' in body:
+                    val_lo = 1.0 if body['use_cam_low_obs'] else 0.0
+                    self.tl_gate.update_params({'use_cam_low_obs': val_lo})
+                    self.cam_arb.update_params({'use_cam_low_obs': val_lo})
+                    self.low_obs_tracker.update_params({'use_cam_low_obs': val_lo})
                 if 'speed_mult' in body:
                     self.speed_mult = float(body['speed_mult'])
                 self.env.base_sensor['realistic_noise'] = self.realistic_noise
@@ -811,6 +838,14 @@ class SimSenseEngine(object):
                     w=body.get('w', 0.20), h=body.get('h', 0.20),
                 )
                 return self._track_edit_resp_locked(True, {'kind': 'obstacle', 'index': idx})
+            elif act == 'add_low_obstacle':
+                self._push_undo_locked()
+                idx = self.env.track.add_low_obstacle(
+                    body.get('cx', 0.0), body.get('cy', 0.0),
+                    w=body.get('w', 0.16), h=body.get('h', 0.16),
+                    height_m=body.get('height_m', 0.06),
+                )
+                return self._track_edit_resp_locked(True, {'kind': 'low_obstacle', 'index': idx})
             elif act == 'add_circle':
                 self._push_undo_locked()
                 idx = self.env.track.add_circle(

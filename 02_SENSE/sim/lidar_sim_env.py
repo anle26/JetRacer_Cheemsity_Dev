@@ -144,6 +144,7 @@ DEFAULT_SENSOR_SPEC = {
 
 SCENARIO_NAMES = [
     'decide_lidar_tl_weave',
+    'decide_cam_low_obstacles',
     'decide_slalom_two_lights',
     'photo_single_loop',
     'reallife_formex_track',
@@ -263,8 +264,8 @@ class TrackMap(object):
     """Ban do 2D gom tap doan tuong (N, 4) va tap tru tron (M, 3) + metadata."""
 
     def __init__(self, name, width_m, height_m, start_pose, islands=None,
-                 barriers=None, obstacles=None, circles=None, extra_segments=None,
-                 waypoints=None, traffic_lights=None, description=''):
+                 barriers=None, obstacles=None, low_obstacles=None, circles=None,
+                 extra_segments=None, waypoints=None, traffic_lights=None, description=''):
         self.name = str(name)
         self.width_m = float(width_m)
         self.height_m = float(height_m)
@@ -272,6 +273,11 @@ class TrackMap(object):
         self.islands = list(islands or [])       # list of (x0, y0, x1, y1)
         self.barriers = [tuple(float(v) for v in b) for b in (barriers or [])]
         self.obstacles = [tuple(float(v) for v in o) for o in (obstacles or [])]
+        # Vat can THAP hon mat phang quet LiDAR (< 0.15m): LiDAR ban xuyen qua, CHI Camera nhin thay, va cham VAN TINH THAT!
+        self.low_obstacles = [
+            (float(o[0]), float(o[1]), float(o[2]), float(o[3]), float(o[4]) if len(o) > 4 else 0.06)
+            for o in (low_obstacles or [])
+        ]
         self.circles = [(float(c[0]), float(c[1]), float(c[2]),
                          str(c[3]) if len(c) > 3 else 'pole') for c in (circles or [])]
         self.extra_segments = list(extra_segments or [])
@@ -282,6 +288,7 @@ class TrackMap(object):
         # Luu ban goc cua kich ban de khoi phuc khi nguoi dung bam "Mac dinh"
         self._default_barriers = list(self.barriers)
         self._default_obstacles = list(self.obstacles)
+        self._default_low_obstacles = list(self.low_obstacles)
         self._default_circles = list(self.circles)
         self._default_traffic_lights = [dict(g) for g in self.traffic_lights]
         self.rebuild_geometry()
@@ -312,6 +319,12 @@ class TrackMap(object):
         self.wall_segments = np.asarray(wall_segs, dtype=np.float32) if wall_segs else np.zeros((0, 4), dtype=np.float32)
         self._w_kind = np.asarray(wall_kinds, dtype=np.int32) if wall_kinds else np.zeros(0, dtype=np.int32)
         self.segments = np.asarray(segs, dtype=np.float32) if segs else np.zeros((0, 4), dtype=np.float32)
+        # Doan canh vat can THAP (< LiDAR 0.15m): TACH RIENG khoi `self.segments` de LiDAR KHONG QUET THAY,
+        # nhung `_check_pose_clearance()` VAN tinh va cham vat ly!
+        low_segs = []
+        for lo in self.low_obstacles:
+            low_segs.extend(_rect_segments(lo[0], lo[1], lo[2], lo[3]))
+        self.low_obs_segments = np.asarray(low_segs, dtype=np.float32) if low_segs else np.zeros((0, 4), dtype=np.float32)
         all_circles = list(self.circles)
         for g in self.traffic_lights:
             all_circles.extend(_gantry_leg_circles(g))
@@ -350,6 +363,7 @@ class TrackMap(object):
         return {
             'barriers': [list(b) for b in self.barriers],
             'obstacles': [list(o) for o in self.obstacles],
+            'low_obstacles': [list(o) for o in self.low_obstacles],
             'circles': [list(c) for c in self.circles],
             'traffic_lights': [dict(g) for g in self.traffic_lights],
         }
@@ -357,6 +371,11 @@ class TrackMap(object):
     def load_blockers(self, snap):
         self.barriers = [tuple(float(v) for v in b[:4]) for b in snap.get('barriers', [])]
         self.obstacles = [tuple(float(v) for v in o[:4]) for o in snap.get('obstacles', [])]
+        if 'low_obstacles' in snap:
+            self.low_obstacles = [
+                (float(o[0]), float(o[1]), float(o[2]), float(o[3]), float(o[4]) if len(o) > 4 else 0.06)
+                for o in snap.get('low_obstacles', [])
+            ]
         self.circles = [(float(c[0]), float(c[1]), float(c[2]),
                          str(c[3]) if len(c) > 3 else 'cylinder') for c in snap.get('circles', [])]
         if 'traffic_lights' in snap:
@@ -440,6 +459,19 @@ class TrackMap(object):
         self.circles.append(item)
         self.rebuild_geometry()
         return len(self.circles) - 1
+
+    def add_low_obstacle(self, cx, cy, w=0.16, h=0.16, height_m=0.06):
+        """Dat vat can THAP (< LiDAR 15cm): LiDAR khong quet thay, CHI Camera nhin thay va ne!"""
+        w = max(0.06, min(0.80, float(w)))
+        h = max(0.06, min(0.80, float(h)))
+        hz = max(0.025, min(0.12, float(height_m)))
+        cx = max(0.5 * w, min(self.width_m - 0.5 * w, float(cx)))
+        cy = max(0.5 * h, min(self.height_m - 0.5 * h, float(cy)))
+        box = (round(cx - 0.5 * w, 3), round(cy - 0.5 * h, 3),
+               round(cx + 0.5 * w, 3), round(cy + 0.5 * h, 3), round(hz, 3))
+        self.low_obstacles.append(box)
+        self.rebuild_geometry()
+        return len(self.low_obstacles) - 1
 
     def add_traffic_light(self, cx, cy, orientation='auto', length_m=0.66,
                           mode='auto', red_s=15.0, green_s=15.0, yellow_s=0.0, phase_s=0.0):
@@ -531,6 +563,19 @@ class TrackMap(object):
                                    round(cx + 0.5 * w, 3), round(cy + 0.5 * h, 3))
             self.rebuild_geometry()
             return True
+        if kind == 'low_obstacle' and 0 <= idx < len(self.low_obstacles):
+            ox0, oy0, ox1, oy1, ohz = self.low_obstacles[idx]
+            w = max(0.06, min(0.80, float(data.get('w', ox1 - ox0))))
+            h = max(0.06, min(0.80, float(data.get('h', oy1 - oy0))))
+            hz = max(0.025, min(0.12, float(data.get('height_m', ohz))))
+            cx = max(0.5 * w, min(self.width_m - 0.5 * w, float(data.get('cx', 0.5 * (ox0 + ox1)))))
+            cy = max(0.5 * h, min(self.height_m - 0.5 * h, float(data.get('cy', 0.5 * (oy0 + oy1)))))
+            self.low_obstacles[idx] = (
+                round(cx - 0.5 * w, 3), round(cy - 0.5 * h, 3),
+                round(cx + 0.5 * w, 3), round(cy + 0.5 * h, 3), round(hz, 3),
+            )
+            self.rebuild_geometry()
+            return True
         if kind == 'circle' and 0 <= idx < len(self.circles):
             ocx, ocy, orad, okind = self.circles[idx]
             r = max(0.012, min(0.35, float(data.get('r', orad))))
@@ -555,6 +600,10 @@ class TrackMap(object):
             self.obstacles.pop(idx)
             self.rebuild_geometry()
             return True
+        if kind == 'low_obstacle' and 0 <= idx < len(self.low_obstacles):
+            self.low_obstacles.pop(idx)
+            self.rebuild_geometry()
+            return True
         if kind == 'circle' and 0 <= idx < len(self.circles):
             self.circles.pop(idx)
             self.rebuild_geometry()
@@ -567,6 +616,8 @@ class TrackMap(object):
             self.barriers = []
         if t in ('obstacles', 'all'):
             self.obstacles = []
+        if t in ('low_obstacles', 'obstacles', 'all'):
+            self.low_obstacles = []
         if t == 'all':
             # Giu lai 4 chan khung sat mac dinh, chi xoa cac tru them tay (hoac xoa het neu target='circles')
             self.circles = [c for c in self.circles if c[3] == 'metal_leg']
@@ -579,6 +630,7 @@ class TrackMap(object):
     def restore_default_blockers(self):
         self.barriers = list(self._default_barriers)
         self.obstacles = list(self._default_obstacles)
+        self.low_obstacles = list(self._default_low_obstacles)
         self.circles = list(self._default_circles)
         self.traffic_lights = [dict(g) for g in self._default_traffic_lights]
         self.rebuild_geometry()
@@ -593,6 +645,7 @@ class TrackMap(object):
             'islands': [[round(v, 3) for v in r] for r in self.islands],
             'barriers': [[round(v, 3) for v in b] for b in self.barriers],
             'obstacles': [[round(v, 3) for v in o] for o in self.obstacles],
+            'low_obstacles': [[round(v, 3) for v in o] for o in self.low_obstacles],
             'circles': [[round(float(c[0]), 3), round(float(c[1]), 3), round(float(c[2]), 3),
                          str(c[3]) if len(c) > 3 else 'pole'] for c in self.circles],
             'traffic_lights': [dict(g) for g in self.traffic_lights],
@@ -747,6 +800,11 @@ def build_scenario(name='photo_single_loop', seed=42, dims=None):
         circs = list(frame_poles) + [
             (0.14, m['y_mid_center'] + 0.05, 0.075, 'cylinder'),
         ]
+        # 6. Vat can THAP (cao 6cm < LiDAR 15cm): LiDAR ban xuyen qua, CHI Camera nhin thay & ne!
+        low_obs = [
+            _make_box(W - 0.14, m['y_mid_center'] + 0.55, 0.16, 0.16) + (0.06,),
+            _make_box(m['x_c2_0'] + 0.45, m['y_t1'] + 0.14, 0.16, 0.18) + (0.06,),
+        ]
         start = (m['x_mid_left'] + 0.45, m['y_mid_bot'], 0.0)
         wps = [
             (m['x_mid_cross1'], m['y_mid_bot']),
@@ -758,9 +816,33 @@ def build_scenario(name='photo_single_loop', seed=42, dims=None):
         ]
         return TrackMap(
             name='decide_lidar_tl_weave', width_m=W, height_m=H, start_pose=start,
-            islands=islands, barriers=barriers, obstacles=obs, circles=circs,
+            islands=islands, barriers=barriers, obstacles=obs, low_obstacles=low_obs, circles=circs,
             extra_segments=corner_chamfers, waypoints=wps, traffic_lights=tl_gantries,
-            description='Bai 3 DECIDE: LiDAR luon vat can Trai/Phai + Camera chi nhan Den Xanh/Do (khung do giua I_01/I_11).'
+            description='Bai 3 DECIDE: Camera dan duong nhanh + Den 15s + Ne vat can thap 6cm + LiDAR luon vat can cao.'
+        )
+
+    if name == 'decide_cam_low_obstacles':
+        # Kich ban chuyen biet kiem thu VAT CAN THAP (< LiDAR 15cm):
+        # 5 vat can thap (cao 6cm) trai deu Trai / Phai / Giua lan / Hem 0.515m — LiDAR HOAN TOAN KHONG THAY!
+        base = build_scenario('decide_lidar_tl_weave', seed=seed, dims=dims)
+        low_only = [
+            # 1. Hem giua 0.515m (sau khung den): vat thap sat mep phai -> Camera ne sang TRAI
+            _make_box(m['x_c2_0'] + 0.60, m['y_b1'] + 0.09, 0.14, 0.14) + (0.06,),
+            # 2. Duong phai di Bac: vat thap sat mep phai -> Camera ne sang TRAI
+            _make_box(W - 0.14, m['y_mid_center'] + 0.55, 0.16, 0.16) + (0.06,),
+            # 3. Duong tren di Tay: vat thap sat mep trai -> Camera ne sang PHAI
+            _make_box(m['x_c2_0'] + 0.35, m['y_t1'] + 0.14, 0.16, 0.18) + (0.06,),
+            # 4. Duong tren giua (di Tay): vat thap nam CHINH GIUA LAN -> Camera tu chon ben ne!
+            _make_box(m['x_c1_0'] + 0.70, m['y_mid_top'], 0.16, 0.16) + (0.06,),
+            # 5. Duong ngoai trai (di Nam): vat thap sat mep phai -> Camera ne sang TRAI
+            _make_box(0.14, m['y_mid_center'] + 0.10, 0.16, 0.16) + (0.06,),
+        ]
+        return TrackMap(
+            name='decide_cam_low_obstacles', width_m=W, height_m=H, start_pose=base.start_pose,
+            islands=base.islands, barriers=base.barriers, obstacles=[], low_obstacles=low_only,
+            circles=list(frame_poles), extra_segments=base.extra_segments,
+            waypoints=base.waypoints, traffic_lights=base.traffic_lights,
+            description='Kiem thu vat can THAP (6cm < LiDAR 15cm): 5 khoi vat can thap Trai/Phai/Giua — CHI Camera thay & ne!'
         )
 
     if name == 'decide_slalom_two_lights':
@@ -1697,9 +1779,15 @@ class LidarSimEnv(object):
                 if ox0 <= x <= ox1 and oy0 <= y <= oy1:
                     hit = True
                     break
+        if not hit:
+            for lo in getattr(self.track, 'low_obstacles', []):
+                if lo[0] <= x <= lo[2] and lo[1] <= y <= lo[3]:
+                    hit = True
+                    break
 
         # Loc nhanh nhung doan tuong nam trong hop lan can +-0.80m quanh xe (tang toc ~4x)
         d_wall = 9.9
+        edges = None
         if len(self.track.segments) > 0:
             pad = 0.80
             near_m = ((self.track._s_xmax >= x - pad) & (self.track._s_xmin <= x + pad)
@@ -1710,6 +1798,17 @@ class LidarSimEnv(object):
                 if not hit and d_wall < 0.18:
                     edges = np.stack([wx, wy, np.roll(wx, -1), np.roll(wy, -1)], axis=1)
                     hit = _segments_intersect_any(edges, near_segs)
+
+        # Kiem tra va cham vat ly voi VAT CAN THAP (< LiDAR 15cm): xe dam vao van bi tinh VA CHAM THAT!
+        d_low = 9.9
+        low_segs = getattr(self.track, 'low_obs_segments', None)
+        if low_segs is not None and len(low_segs) > 0:
+            d_low = _point_to_segments_min_dist(pts_x, pts_y, low_segs)
+            if not hit and d_low < 0.18:
+                if edges is None:
+                    edges = np.stack([wx, wy, np.roll(wx, -1), np.roll(wy, -1)], axis=1)
+                hit = _segments_intersect_any(edges, low_segs)
+        d_wall = min(d_wall, d_low)
 
         d_circ = 9.9
         if len(self.track.circles_arr) > 0:
@@ -2181,6 +2280,58 @@ class LidarSimEnv(object):
                 'cx': round(pr[0], 1), 'cy': round(0.5 * (y_t + y_b), 1),
                 'w': round(bw, 1), 'h': round(bh, 1), 'd': round(pr[2], 2), 'circ': True,
             })
+        # Vat can THAP (< LiDAR 15cm): LiDAR khong thay nhung Camera IMX219 nhin thay ro tren mat duong
+        # (co mo phong vung mu duoi mui xe xf < 0.22m & mep FOV ngang!)
+        cam_low_obs = []
+        for ox0, oy0, ox1, oy1, hz in getattr(self.track, 'low_obstacles', []):
+            ocx, ocy = 0.5 * (ox0 + ox1), 0.5 * (oy0 + oy1)
+            pr = _proj_3d(ocx, ocy, 0.5 * hz)
+            if pr is None or not (0.20 <= pr[2] <= 2.55):
+                continue
+            if not (2.0 <= pr[0] <= img_w - 2.0) or not self._has_line_of_sight_walls(cam_x, cam_y, ocx, ocy):
+                continue
+            p_top = _proj_3d(ocx, ocy, hz)
+            p_bot = _proj_3d(ocx, ocy, 0.0)
+            w_box = max(ox1 - ox0, oy1 - oy0)
+            bw = max(8.0, min(160.0, w_box * fx / max(0.18, pr[3])))
+            y_t = p_top[1] if p_top is not None else (pr[1] - 0.5 * hz * fy / max(0.18, pr[3]))
+            y_b = p_bot[1] if p_bot is not None else (pr[1] + 0.5 * hz * fy / max(0.18, pr[3]))
+            bh = max(5.0, min(90.0, y_b - y_t))
+            obs_vis.append({
+                'cx': round(pr[0], 1), 'cy': round(0.5 * (y_t + y_b), 1),
+                'w': round(bw, 1), 'h': round(bh, 1), 'd': round(pr[2], 2),
+                'circ': False, 'low': True, 'hz_cm': int(round(hz * 100)),
+            })
+            # Phat hien quang hoc cua Camera (chi khi chan vat con trong khung hinh y_b <= 238 va xf >= 0.22m!)
+            if 0.22 <= pr[2] <= 2.35 and 4.0 <= pr[0] <= img_w - 4.0 and 100.0 <= y_b <= img_h + 6.0:
+                dx_v = ocx - self.x
+                dy_v = ocy - self.y
+                xm_v = dx_v * cyaw + dy_v * syaw
+                ym_v = -dx_v * syaw + dy_v * cyaw
+                # Ban kinh hieu dung khop be rong thuc te cua vat can thap (tranh phong qua lo 1.41x nhu hinh tron ngoai tiep)
+                rad_v = 0.5 * w_box
+                if self.sen.get('realistic_noise', False):
+                    xm_v += float(self.rng.normal(0.0, 0.015))
+                    ym_v += float(self.rng.normal(0.0, 0.012))
+                conf_v = float(np.clip(0.95 - 0.10 * max(0.0, pr[2] - 0.50), 0.68, 0.96))
+                cam_low_obs.append({
+                    'x_m': round(float(xm_v), 3),
+                    'y_m': round(float(ym_v), 3),
+                    'radius_m': round(float(rad_v), 3),
+                    'w_m': round(float(w_box), 3),
+                    'h_m': round(float(hz), 3),
+                    'bbox': [
+                        round(max(0.0, pr[0] - 0.5 * bw), 1),
+                        round(max(0.0, y_t), 1),
+                        round(min(img_w, pr[0] + 0.5 * bw), 1),
+                        round(min(img_h, y_b), 1),
+                    ],
+                    'label': 'cam_low_obs',
+                    'conf': round(conf_v, 3),
+                })
+        cam_low_obs.sort(key=lambda d: d['x_m'])
+        self.last_cam_low_obs = cam_low_obs
+
         # Sap xep tu xa den gan (painter's algorithm) de vat can gan che vat can xa
         obs_vis.sort(key=lambda o: -o['d'])
 
@@ -2218,8 +2369,9 @@ class LidarSimEnv(object):
         cam_scene = {
             'w': int(img_w), 'h': int(img_h),
             'gantries': gantry_vis,
-            'obstacles': obs_vis[:10],
+            'obstacles': obs_vis[:14],
             'dets': tl_dets,
+            'low_obs_dets': cam_low_obs,
             'deadend': deadend_info,
             'walls': fpv_walls,
         }
@@ -2248,6 +2400,7 @@ class LidarSimEnv(object):
             'ranges_180': self.last_ranges_180.copy(),
             'valid_180': self.last_valid_180.copy(),
             'tl_dets': list(getattr(self, 'last_tl_dets', [])),
+            'cam_low_obs': list(getattr(self, 'last_cam_low_obs', [])),
             'cam_deadend': dict(getattr(self, 'last_cam_deadend', {}) or {}),
             'cam_wall_rays': getattr(self, 'last_cam_wall_rays', None),
             'cam_wall_angles': getattr(self, 'last_cam_wall_angles', None),
@@ -2430,4 +2583,5 @@ class LidarSimEnv(object):
             'traffic_light_states': tl_states,
             'cam_scene': getattr(self, 'last_cam_scene', {}),
             'cam_deadend': getattr(self, 'last_cam_deadend', None),
+            'cam_low_obs': list(getattr(self, 'last_cam_low_obs', [])),
         }

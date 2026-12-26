@@ -623,6 +623,7 @@ def test_decide_lidar_weave_and_traffic_light_camera():
                 out = nav.step(
                     obs['ranges_180'], obs['valid_180'], env.dt, obs['sim_t'],
                     tl_dets=obs['tl_dets'], cam_deadend=obs.get('cam_deadend'),
+                    cam_low_obs=obs.get('cam_low_obs'),
                 )
                 obs, _r, done, info = env.step((out['steer'], out['throttle']))
                 if done:
@@ -742,6 +743,7 @@ def test_camera_primary_fast_with_lidar_avoidance():
                     obs['ranges_180'], obs['valid_180'], env.dt, obs['sim_t'],
                     tl_dets=obs['tl_dets'], cam_deadend=obs['cam_deadend'],
                     cam_wall_rays=obs['cam_wall_rays'], cam_wall_angles=obs['cam_wall_angles'],
+                    cam_low_obs=obs.get('cam_low_obs'),
                 )
                 obs, _r, done, info = env.step((out['steer'], out['throttle']))
                 if done:
@@ -774,6 +776,68 @@ def test_camera_primary_fast_with_lidar_avoidance():
         t_by_mode[1.0], t_by_mode[0.0], info_m['sim_t'], vmax_seen))
 
 
+def test_camera_low_obstacle_detection_and_avoidance():
+    """Kiem thu Camera nhan dien & ne VAT CAN THAP (< LiDAR 15cm): A/B (TAT->va cham vs BAT->0 va cham) + OpenCV."""
+    from smart_city.decide import DecideLidarCamNavigator, detect_cam_low_obstacles_from_frame
+
+    # 1. Kiem chung vat ly mo phong: khi TAT Camera vat thap (`use_cam_low_obs=0`), LiDAR khong thay -> SE VA CHAM!
+    env_off = LidarSimEnv('decide_cam_low_obstacles', seed=42, max_steps=1200, sensor_spec={'sensor_profile': 'reallife_express'})
+    obs_off = env_off.reset('decide_cam_low_obstacles', seed=42)
+    nav_off = DecideLidarCamNavigator(tl_params={'use_cam_primary': 1.0, 'use_cam_low_obs': 0.0})
+    for _ in range(1200):
+        out = nav_off.step(
+            obs_off['ranges_180'], obs_off['valid_180'], env_off.dt, obs_off['sim_t'],
+            tl_dets=obs_off['tl_dets'], cam_deadend=obs_off['cam_deadend'],
+            cam_wall_rays=obs_off['cam_wall_rays'], cam_wall_angles=obs_off['cam_wall_angles'],
+            cam_low_obs=obs_off['cam_low_obs'],
+        )
+        obs_off, _r, done, info_off = env_off.step((out['steer'], out['throttle']))
+        if done:
+            break
+    assert info_off['collision_count'] >= 1, ('LiDAR khong duoc thay vat thap 6cm!', info_off)
+
+    # 2. Khi BAT Camera ne vat thap (`use_cam_low_obs=1`): chay ca 0.52 lan MAX 1.00 tren Express & Formex -> 0 VA CHAM!
+    for prof, v_fast in (('reallife_express', 0.52), ('reallife_express', 1.00), ('reallife_formex', 1.00)):
+        env_on = LidarSimEnv('decide_cam_low_obstacles', seed=42, max_steps=1800, sensor_spec={'sensor_profile': prof})
+        obs_on = env_on.reset('decide_cam_low_obstacles', seed=42)
+        nav_on = DecideLidarCamNavigator(tl_params={
+            'use_cam_primary': 1.0, 'use_cam_low_obs': 1.0,
+            'v_cam_fast': v_fast,
+            'v_cam_corner': 0.45 if v_fast > 0.8 else 0.28,
+            'v_cam_avoid': 0.36 if v_fast > 0.8 else 0.24,
+        })
+        cam_obs_steps = 0
+        for _ in range(1800):
+            out = nav_on.step(
+                obs_on['ranges_180'], obs_on['valid_180'], env_on.dt, obs_on['sim_t'],
+                tl_dets=obs_on['tl_dets'], cam_deadend=obs_on['cam_deadend'],
+                cam_wall_rays=obs_on['cam_wall_rays'], cam_wall_angles=obs_on['cam_wall_angles'],
+                cam_low_obs=obs_on['cam_low_obs'],
+            )
+            if out.get('mode') == 'CAM_OBS_AVOID':
+                cam_obs_steps += 1
+            obs_on, _r, done, info_on = env_on.step((out['steer'], out['throttle']))
+            if done:
+                break
+        assert info_on['loop_completed'], (prof, v_fast, info_on)
+        assert info_on['collision_count'] == 0, (prof, v_fast, info_on)
+        assert info_on['red_violation_count'] == 0, (prof, v_fast, info_on)
+        assert nav_on.low_obs_tracker.total_detections >= 5 and cam_obs_steps >= 80, (
+            prof, v_fast, nav_on.low_obs_tracker.total_detections, cam_obs_steps
+        )
+
+    # 3. Kiem thu OpenCV tren anh Camera that 320x240: duong den sach -> 0; khoi cam thap tren duong -> bat dung!
+    img_clean = np.full((240, 320, 3), 55, dtype=np.uint8)
+    assert len(detect_cam_low_obstacles_from_frame(img_clean)) == 0
+    img_obs = img_clean.copy()
+    # Ve khoi vat can thap mau cam-vang dat o giua duong (y=138..162, x=142..178 -> d ~ 0.65m)
+    img_obs[138:162, 142:178] = (20, 145, 235)
+    dets_cv = detect_cam_low_obstacles_from_frame(img_obs)
+    assert len(dets_cv) == 1 and 0.35 <= dets_cv[0]['x_m'] <= 1.20 and abs(dets_cv[0]['y_m']) <= 0.15, dets_cv
+    print('[OK] test_camera_low_obstacle_detection_and_avoidance (OFF col=%d vs ON 0 col @ 0.52 & MAX1.00 + OpenCV)' % (
+        info_off['collision_count'],))
+
+
 def main():
     test_scenarios_and_raycaster()
     test_closed_loop_and_odom_accuracy()
@@ -786,10 +850,11 @@ def main():
     test_decide_lidar_weave_and_traffic_light_camera()
     test_camera_deadend_threshold_and_fusion()
     test_camera_primary_fast_with_lidar_avoidance()
+    test_camera_low_obstacle_detection_and_avoidance()
     test_a2_left_deadend_reroute()
     test_real_dataset_calibration()
     test_web_ui_http_api()
-    print('\n=== TAT CA 14/14 TEST BUOC 2 & BAI 3 DECIDE (CAM PRIMARY + LIDAR AVOID + DEN 15s + GOC CUT) PASS 100%! ===')
+    print('\n=== TAT CA 15/15 TEST BUOC 2 & BAI 3 DECIDE (CAM PRIMARY + LOW-OBS AVOID + DEN 15s + GOC CUT) PASS 100%! ===')
     return 0
 
 
