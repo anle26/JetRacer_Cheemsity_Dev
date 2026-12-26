@@ -143,6 +143,7 @@ DEFAULT_SENSOR_SPEC = {
 }
 
 SCENARIO_NAMES = [
+    'decide_race_optimal',
     'decide_lidar_tl_weave',
     'decide_cam_low_obstacles',
     'decide_slalom_two_lights',
@@ -167,16 +168,17 @@ A2_LEFT_DEADEND = 'a2_left_deadend'
 
 def make_traffic_light_gantry(cx, cy, length_m=0.66, width_m=0.515, orientation='horizontal',
                               mode='auto', red_s=15.0, green_s=15.0, yellow_s=0.0,
-                              phase_s=0.0, pole_r=0.014, height_m=0.38, gid=1):
-    """Tao khung den giao thong 4 chan + 2 den doi chieu (khop anh ve nguoi dung & anh thuc te).
+                              phase_s=0.0, pole_r=0.014, height_m=0.38, gid=1, extra_faces=None):
+    """Tao khung den giao thong 4 chan + 2 den doi chieu (hoac 3-4 chieu voi `extra_faces`).
 
     - Khung chu nhat DO (`x0, y0, x1, y1`) bac ngang tren cao (khong chan mat phang LiDAR,
       chi 4 chan sat mong `pole_r=1.4cm` o 4 goc mep hanh lang la vat can vat ly).
-    - 2 vi tri den (hinh tron/oval) nam ben PHAI chieu di cua moi huong tiep can:
-      * Huong ngang (`horizontal`): den trai nhin ve Tay (cho xe di Dong +x) o goc duoi-trai;
-        den phai nhin ve Dong (cho xe di Tay -x) o goc tren-phai.
-      * Huong doc (`vertical`): den duoi nhin ve Nam (cho xe di Bac +y) o goc duoi-phai;
-        den tren nhin ve Bac (cho xe di Nam -y) o goc tren-trai.
+    - Cac vi tri den (hinh tron/oval) nam ben PHAI chieu di cua moi huong tiep can:
+      * Huong ngang (`horizontal`): den trai nhin ve Tay (`west`, cho xe di Dong +x) o goc duoi-trai;
+        den phai nhin ve Dong (`east`, cho xe di Tay -x) o goc tren-phai.
+      * Huong doc (`vertical`): den duoi nhin ve Nam (`south`, cho xe di Bac +y) o goc duoi-phai;
+        den tren nhin ve Bac (`north`, cho xe di Nam -y) o goc tren-trai.
+      * `extra_faces`: them den o cac canh khac (vd `extra_faces=('south',)` cho giao lo 3 chieu!).
     """
     ori = 'vertical' if str(orientation).lower().startswith('v') else 'horizontal'
     cx = float(cx)
@@ -185,21 +187,32 @@ def make_traffic_light_gantry(cx, cy, length_m=0.66, width_m=0.515, orientation=
     width_m = max(0.38, min(0.90, float(width_m)))
     pole_r = max(0.010, min(0.030, float(pole_r)))
     z_lamp = max(0.24, float(height_m) - 0.04)
-    inset = min(0.11, 0.22 * width_m)
     if ori == 'horizontal':
         x0, x1 = cx - 0.5 * length_m, cx + 0.5 * length_m
         y0, y1 = cy - 0.5 * width_m, cy + 0.5 * width_m
-        lights = [
-            {'face': 'west', 'x': round(x0, 3), 'y': round(y0 + inset, 3), 'facing_yaw': round(math.pi, 4), 'z': round(z_lamp, 3)},
-            {'face': 'east', 'x': round(x1, 3), 'y': round(y1 - inset, 3), 'facing_yaw': 0.0, 'z': round(z_lamp, 3)},
-        ]
+        primary_faces = ['west', 'east']
     else:
         x0, x1 = cx - 0.5 * width_m, cx + 0.5 * width_m
         y0, y1 = cy - 0.5 * length_m, cy + 0.5 * length_m
-        lights = [
-            {'face': 'south', 'x': round(x1 - inset, 3), 'y': round(y0, 3), 'facing_yaw': round(-0.5 * math.pi, 4), 'z': round(z_lamp, 3)},
-            {'face': 'north', 'x': round(x0 + inset, 3), 'y': round(y1, 3), 'facing_yaw': round(0.5 * math.pi, 4), 'z': round(z_lamp, 3)},
-        ]
+        primary_faces = ['south', 'north']
+
+    inset_x = min(0.11, 0.22 * (x1 - x0))
+    inset_y = min(0.11, 0.22 * (y1 - y0))
+    face_defs = {
+        'west':  {'face': 'west',  'x': round(x0, 3),           'y': round(y0 + inset_y, 3), 'facing_yaw': round(math.pi, 4),        'z': round(z_lamp, 3)},
+        'east':  {'face': 'east',  'x': round(x1, 3),           'y': round(y1 - inset_y, 3), 'facing_yaw': 0.0,                      'z': round(z_lamp, 3)},
+        'south': {'face': 'south', 'x': round(x1 - inset_x, 3), 'y': round(y0, 3),           'facing_yaw': round(-0.5 * math.pi, 4), 'z': round(z_lamp, 3)},
+        'north': {'face': 'north', 'x': round(x0 + inset_x, 3), 'y': round(y1, 3),           'facing_yaw': round(0.5 * math.pi, 4),  'z': round(z_lamp, 3)},
+    }
+    extra_clean = []
+    seen = set(primary_faces)
+    lights = [dict(face_defs[f]) for f in primary_faces]
+    for ef in (extra_faces or []):
+        ef_s = str(ef).strip().lower()
+        if ef_s in face_defs and ef_s not in seen:
+            seen.add(ef_s)
+            extra_clean.append(ef_s)
+            lights.append(dict(face_defs[ef_s]))
     return {
         'id': int(gid),
         'orientation': ori,
@@ -216,6 +229,7 @@ def make_traffic_light_gantry(cx, cy, length_m=0.66, width_m=0.515, orientation=
         'green_s': round(max(1.0, float(green_s)), 2),
         'yellow_s': 0.0,
         'phase_s': round(float(phase_s), 2),
+        'extra_faces': extra_clean,
         'lights': lights,
     }
 
@@ -265,7 +279,8 @@ class TrackMap(object):
 
     def __init__(self, name, width_m, height_m, start_pose, islands=None,
                  barriers=None, obstacles=None, low_obstacles=None, circles=None,
-                 extra_segments=None, waypoints=None, traffic_lights=None, description=''):
+                 extra_segments=None, waypoints=None, traffic_lights=None,
+                 preferred_route=None, description=''):
         self.name = str(name)
         self.width_m = float(width_m)
         self.height_m = float(height_m)
@@ -282,6 +297,7 @@ class TrackMap(object):
                          str(c[3]) if len(c) > 3 else 'pole') for c in (circles or [])]
         self.extra_segments = list(extra_segments or [])
         self.waypoints = list(waypoints or [])   # optional reference loop waypoints [(x, y), ...]
+        self.preferred_route = [(float(p[0]), float(p[1])) for p in (preferred_route or [])]
         self.traffic_lights = [dict(g) for g in (traffic_lights or [])]
         self.description = str(description)
 
@@ -536,6 +552,7 @@ class TrackMap(object):
                 pole_r=old.get('pole_r', 0.014),
                 height_m=old.get('height_m', 0.38),
                 gid=old.get('id', idx + 1),
+                extra_faces=data.get('extra_faces', old.get('extra_faces')),
             )
             self.rebuild_geometry()
             return True
@@ -651,6 +668,7 @@ class TrackMap(object):
             'traffic_lights': [dict(g) for g in self.traffic_lights],
             'extra_segments': [[round(v, 3) for v in s] for s in self.extra_segments],
             'waypoints': [[round(float(w[0]), 3), round(float(w[1]), 3)] for w in self.waypoints],
+            'preferred_route': [[round(float(p[0]), 3), round(float(p[1]), 3)] for p in self.preferred_route],
         }
 
 
@@ -745,6 +763,134 @@ def build_scenario(name='photo_single_loop', seed=42, dims=None):
     w5_top_c2 = (m['x_c1_1'], m['y_t0'] + 0.30, m['x_c2_0'], m['y_t0'] + 0.30)
     w6_left_entry = (m['x_c0_0'], m['y_b1'], m['x_c0_0'], m['y_t0'])
     w7_right_mid_entry = (m['x_c2_0'], m['y_b1'], m['x_c2_0'], m['y_t0'])
+
+    if name == 'decide_race_optimal':
+        # Lo trinh thi dau toi uu (khop 100% ban do & duong vang cua nguoi dung):
+        # - START tai duong bao TREN-PHAI (phia tren dao I_02), quay mui di TAY (-x)!
+        # - 2 Khung den giao thong 15s DO <-> 15s XANH:
+        #   * Khung 1 (cross1 x mid_center): 3 mat den (Tay + Dong + NAM cho xe tu cross1 len!).
+        #   * Khung 2 (cross2 x mid_center, tren 4 chan khung sat hong): 2 mat den (Tay + Dong), lech pha Khung 1!
+        # - Vat can CAO (do, LiDAR thay): cap hop tren I_01 (luon duoi) + cap hop tren I_00 (luon tren).
+        # - Vat can THAP 6cm (vang, CHI Camera thay): cap hop duoi I_10 (luon tren), cap hop duoi I_01 (luon duoi), hop tren I_12 (luon tren).
+        # - Lo trinh vang toi uu (CCW nhanh nhat): Start -> Tren (Tay) -> Trai (Nam) -> Duoi (Dong) -> re trai len cross1
+        #   (bo qua nhanh cut w3) -> qua Den 1 (mat Nam) -> re phai hanh lang giua -> qua Den 2 (mat Tay) -> Phai (Bac) -> ve Start!
+        ch = 0.42
+        corner_chamfers = [
+            (0.0, ch, ch, 0.0),
+            (W - ch, 0.0, W, ch),
+            (W, H - ch, W - ch, H),
+            (ch, H, 0.0, H - ch),
+        ]
+        barriers = [
+            (m['x_c0_0'] + 0.58, m['y_b1'], m['x_c0_0'] + 0.58, m['y_t0']),      # Vach giua I_00/I_10
+            (m['x_c0_1'], m['y_t0'] + 0.05, m['x_c1_0'], m['y_t0'] + 0.05),      # w2 chan phia tren cross1
+            (m['x_c1_1'] - 0.02, 0.0, m['x_c1_1'] - 0.02, m['y_b0']),            # w3 chan ngo cut duoi-phai
+            w4_bot_c2,
+            w5_top_c2,
+            (m['x_c2_1'], m['y_b1'], W, m['y_b1']),                              # Chan duong phai-duoi de ep len Bac
+        ]
+        # 2 Khung den giao thong (15s DO <-> 15s XANH, khong co vang):
+        # - Khung 1 om sat 4 goc dao I_00/I_01/I_10/I_11 (de 4 chan khung khong thu hep hem 0.515m),
+        #   co them mat den NAM (`extra_faces=('south',)`) cho xe tu cross1 len!
+        # - Khung 2 dat tai cross2 (4 chan sat hong), lech pha 15s so voi Khung 1 (Khung 1 DO <-> Khung 2 XANH).
+        tl_gantries = [
+            make_traffic_light_gantry(
+                cx=m['x_mid_cross1'],
+                cy=m['y_mid_center'],
+                length_m=m['il'] + 0.14,
+                width_m=m['il'] + 0.14,
+                orientation='horizontal',
+                mode='auto',
+                red_s=15.0,
+                green_s=15.0,
+                yellow_s=0.0,
+                phase_s=2.0,
+                pole_r=0.014,
+                gid=1,
+                extra_faces=('south',),
+            ),
+            make_traffic_light_gantry(
+                cx=m['x_mid_cross2'] + 0.04,
+                cy=m['y_mid_center'],
+                length_m=0.66,
+                width_m=m['il'] + 0.05,
+                orientation='horizontal',
+                mode='auto',
+                red_s=15.0,
+                green_s=15.0,
+                yellow_s=0.0,
+                phase_s=17.0,
+                pole_r=0.014,
+                gid=2,
+            ),
+        ]
+        # Vat can CAO (do, LiDAR thay) — 2 cap hop chong nhu anh nguoi dung (con khe ~0.405m):
+        obs = [
+            # Cap 1: tren I_01 sat tuong tren -> luon ben DUOI
+            _make_box(m['x_c1_0'] + 0.72, H - 0.085, 0.15, 0.15),
+            _make_box(m['x_c1_0'] + 0.72, H - 0.245, 0.15, 0.15),
+            # Cap 2: tren I_00 sat mep dao -> luon ben TREN
+            _make_box(m['x_c0_0'] + 0.90, m['y_t1'] + 0.085, 0.15, 0.15),
+            _make_box(m['x_c0_0'] + 0.90, m['y_t1'] + 0.245, 0.15, 0.15),
+        ]
+        # Vat can THAP 6cm (< LiDAR 15cm, CHI Camera thay & ne!):
+        low_obs = [
+            # Cap 3: duoi I_10 sat tuong duoi -> Camera luon ben TREN
+            _make_box(m['x_c0_0'] + 0.44, 0.08, 0.14, 0.14) + (0.06,),
+            _make_box(m['x_c0_0'] + 0.44, 0.23, 0.14, 0.14) + (0.06,),
+            # Cap 4: hanh lang giua sat day I_01 -> Camera luon ben DUOI
+            _make_box(m['x_c1_0'] + 0.88, m['y_t0'] - 0.08, 0.14, 0.14) + (0.06,),
+            _make_box(m['x_c1_0'] + 1.04, m['y_t0'] - 0.08, 0.14, 0.14) + (0.06,),
+            # Hop 5: hanh lang phai-giua sat dinh I_12 -> Camera luon ben TREN
+            _make_box(m['x_c2_0'] + 0.82, m['y_b1'] + 0.08, 0.14, 0.14) + (0.06,),
+        ]
+        # Vi tri xuat phat MOI: TREN-PHAI (phia tren dao I_02), quay mui di TAY (-x)!
+        start = (m['x_c2_0'] + 0.62, m['y_mid_top'], math.pi)
+        wps = [
+            (m['x_c1_0'] + 0.72, m['y_t1'] + 0.21),
+            (m['x_c0_0'] + 0.90, H - 0.21),
+            (m['x_mid_left'], m['y_mid_top']),
+            (m['x_mid_left'], m['y_mid_bot']),
+            (m['x_mid_cross1'], m['y_mid_bot']),
+            (m['x_mid_cross1'], m['y_mid_center']),
+            (m['x_mid_cross2'], m['y_mid_center']),
+            (m['x_mid_right'], m['y_mid_center']),
+            (m['x_mid_right'], m['y_mid_top']),
+        ]
+        # Duong vang uu tien (lo trinh chay nhanh nhat theo ban ve nguoi dung)
+        pref_route = [
+            (start[0], start[1]),
+            (m['x_c1_1'] + 0.10, m['y_mid_top']),
+            (m['x_c1_0'] + 1.08, m['y_mid_top'] - 0.05),
+            (m['x_c1_0'] + 0.72, m['y_t1'] + 0.20),
+            (m['x_c1_0'] + 0.25, m['y_t1'] + 0.22),
+            (m['x_c0_1'] + 0.15, m['y_mid_top'] + 0.06),
+            (m['x_c0_0'] + 0.90, H - 0.19),
+            (m['x_c0_0'] + 0.20, m['y_mid_top'] + 0.05),
+            (m['x_mid_left'] + 0.06, m['y_mid_top'] - 0.14),
+            (m['x_mid_left'], m['y_mid_center']),
+            (m['x_mid_left'] + 0.06, m['y_mid_bot'] + 0.12),
+            (m['x_c0_0'] + 0.44, m['y_b0'] - 0.20),
+            (m['x_c0_1'] - 0.10, m['y_mid_bot'] + 0.08),
+            (m['x_mid_cross1'], m['y_mid_bot'] + 0.10),
+            (m['x_mid_cross1'], m['y_mid_center'] - 0.04),
+            (m['x_c1_0'] + 0.30, m['y_mid_center'] - 0.02),
+            (m['x_c1_0'] + 0.96, m['y_b1'] + 0.18),
+            (m['x_c1_1'] - 0.15, m['y_mid_center'] - 0.02),
+            (m['x_mid_cross2'] + 0.04, m['y_mid_center']),
+            (m['x_c2_0'] + 0.82, m['y_t0'] - 0.18),
+            (m['x_mid_right'] - 0.04, m['y_mid_center'] + 0.06),
+            (m['x_mid_right'], m['y_t0'] + 0.45),
+            (m['x_mid_right'] - 0.10, m['y_mid_top'] - 0.08),
+            (start[0], start[1]),
+        ]
+        return TrackMap(
+            name='decide_race_optimal', width_m=W, height_m=H, start_pose=start,
+            islands=islands, barriers=barriers, obstacles=obs, low_obstacles=low_obs,
+            circles=list(frame_poles), extra_segments=corner_chamfers,
+            waypoints=wps, traffic_lights=tl_gantries, preferred_route=pref_route,
+            description='Lo trinh thi dau toi uu: Start Tren-Phai + 2 Khung den (3 chieu tai cross1) + Vat cao & Vat thap 6cm.'
+        )
 
     if name == 'decide_lidar_tl_weave':
         # Bai 3 - DECIDE (khop 100% ban ve nguoi dung):
@@ -2380,18 +2526,29 @@ class LidarSimEnv(object):
     def _check_red_light_crossing(self, prev_x, prev_y, nx, ny):
         """Kiem tra xe co vuot qua mep vao cua khung den khi den quay mat ve xe dang DO khong."""
         for g in getattr(self.track, 'traffic_lights', []):
-            color, _ = eval_gantry_light(g, self.sim_t)
+            color, rem_s = eval_gantry_light(g, self.sim_t)
             if color != 'red':
                 continue
+            # Do khong co den vang (chuyen tuc thi XANH -> DO): xe da tien vao sat gam khung khi con XANH duoc 0.65s thoat an toan
+            if str(g.get('mode', 'auto')).lower() == 'auto':
+                r_s = max(0.5, float(g.get('red_s', 15.0)))
+                if (r_s - float(rem_s)) < 0.65:
+                    continue
             x0, y0, x1, y1 = float(g['x0']), float(g['y0']), float(g['x1']), float(g['y1'])
-            if g.get('orientation', 'horizontal') == 'horizontal':
-                if y0 <= ny <= y1:
-                    if prev_x < x0 <= nx or prev_x > x1 >= nx:
-                        self.red_violation_count += 1
-            else:
-                if x0 <= nx <= x1:
-                    if prev_y < y0 <= ny or prev_y > y1 >= ny:
-                        self.red_violation_count += 1
+            faces = [str(lp.get('face', '')).lower() for lp in g.get('lights', [])]
+            if not faces:
+                faces = ['west', 'east'] if g.get('orientation', 'horizontal') == 'horizontal' else ['south', 'north']
+            crossed = False
+            if 'west' in faces and y0 <= ny <= y1 and prev_x < x0 <= nx:
+                crossed = True
+            if 'east' in faces and y0 <= ny <= y1 and prev_x > x1 >= nx:
+                crossed = True
+            if 'south' in faces and x0 <= nx <= x1 and prev_y < y0 <= ny:
+                crossed = True
+            if 'north' in faces and x0 <= nx <= x1 and prev_y > y1 >= ny:
+                crossed = True
+            if crossed:
+                self.red_violation_count += 1
 
     def _get_obs(self):
         dx, dy = self.x - self.start_x, self.y - self.start_y

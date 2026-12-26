@@ -245,12 +245,38 @@ class SimSenseEngine(object):
         self._manual_thr = 0.0
 
         self._reset_sim_locked()
-        if self.env.scenario == A2_LEFT_DEADEND:
-            self.nav.update_params({'use_deadend_lookahead': 0.0, 'use_cam_deadend': 0.0})
-            self.cam_arb.update_params({'use_cam_primary': 0.0})
+        self._apply_scenario_nav_profile_locked(self.env.scenario)
         self._stop_evt = threading.Event()
         self._thread = threading.Thread(target=self._loop, daemon=True)
         self._thread.start()
+
+    def _apply_scenario_nav_profile_locked(self, sc):
+        """Tu dong chon chien luoc uu tien cho tung kich ban (dac biet `decide_race_optimal`)."""
+        if sc == 'photo_layout' and abs(self.nav.params.get('junction_bias', 0.0)) < 0.01:
+            self.nav.update_params({'junction_bias': 0.8})
+        elif sc == 'decide_race_optimal':
+            self.nav.update_params({
+                'junction_bias': 0.0,
+                'use_cam_deadend': 1.0,
+                'v_cruise': 0.38,
+            })
+            self.tl_gate.update_params({'use_cam_deadend': 1.0, 'use_cam_primary': 1.0, 'use_cam_low_obs': 1.0})
+            self.cam_arb.update_params({
+                'use_cam_primary': 1.0,
+                'v_cam_fast': 0.85,
+                'v_cam_corner': 0.42,
+                'v_cam_avoid': 0.36,
+            })
+            self.low_obs_tracker.update_params({'use_cam_low_obs': 1.0})
+        else:
+            if abs(self.nav.params.get('junction_bias', 0.0) - 0.8) < 0.01 or abs(self.nav.params.get('junction_bias', 0.0) - 0.6) < 0.01:
+                self.nav.update_params({'junction_bias': 0.0})
+        if sc == A2_LEFT_DEADEND:
+            self.nav.update_params({'use_deadend_lookahead': 0.0, 'use_cam_deadend': 0.0})
+            self.cam_arb.update_params({'use_cam_primary': 0.0})
+        elif sc != 'decide_race_optimal':
+            self.nav.update_params({'use_cam_deadend': float(self.tl_gate.params.get('use_cam_deadend', 1.0))})
+            self.cam_arb.update_params({'use_cam_primary': float(self.tl_gate.params.get('use_cam_primary', 1.0))})
 
     def _discover_policies(self):
         opts = [{'name': 'Hybrid v3 (FTG + TemporalMap + Centering + DWA)', 'path': ''}]
@@ -702,20 +728,15 @@ class SimSenseEngine(object):
                 if sc in SIM_SCENARIO_NAMES:
                     self.env.scenario = sc
                     self.env.seed = seed
-                    if sc == 'photo_layout' and abs(self.nav.params.get('junction_bias', 0.0)) < 0.01:
-                        self.nav.update_params({'junction_bias': 0.8})
-                    elif sc != 'photo_layout' and abs(self.nav.params.get('junction_bias', 0.0) - 0.8) < 0.01:
-                        self.nav.update_params({'junction_bias': 0.0})
-                    if sc == A2_LEFT_DEADEND:
-                        self.nav.update_params({'use_deadend_lookahead': 0.0, 'use_cam_deadend': 0.0})
-                        self.cam_arb.update_params({'use_cam_primary': 0.0})
-                    else:
-                        self.nav.update_params({'use_cam_deadend': float(self.tl_gate.params.get('use_cam_deadend', 1.0))})
-                        self.cam_arb.update_params({'use_cam_primary': float(self.tl_gate.params.get('use_cam_primary', 1.0))})
+                    self._apply_scenario_nav_profile_locked(sc)
                     self._reset_sim_locked(keep_track=False)
                     self.running = (self.mode == 'auto')
+                merged_p = dict(self.nav.params)
+                for k_c in ('use_cam_primary', 'v_cam_fast', 'v_cam_corner', 'v_cam_avoid', 'lidar_avoid_trigger_m', 'use_cam_low_obs'):
+                    if k_c in self.cam_arb.params:
+                        merged_p[k_c] = self.cam_arb.params[k_c]
                 return {'ok': True, 'track': self.env.track.to_dict(), 'track_rev': self._track_rev,
-                        'undo_count': len(self._undo_stack), 'params': dict(self.nav.params)}
+                        'undo_count': len(self._undo_stack), 'params': merged_p}
             elif act == 'set_policy':
                 p = str(body.get('path', ''))
                 if p and os.path.isfile(p):

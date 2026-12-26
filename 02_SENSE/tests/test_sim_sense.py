@@ -838,6 +838,64 @@ def test_camera_low_obstacle_detection_and_avoidance():
         info_off['collision_count'],))
 
 
+def test_race_optimal_route_and_three_face_gantry():
+    """Kiem thu lo trinh thi dau toi uu `decide_race_optimal`: Start Tren-Phai + Khung den 3 chieu (mat Nam) + duong vang."""
+    from smart_city.decide import DecideLidarCamNavigator
+
+    env_chk = LidarSimEnv('decide_race_optimal', seed=42, sensor_spec={'sensor_profile': 'reallife_express'})
+    tr = env_chk.track
+    # 1. Start o tren-phai (tren dao I_02), quay mui di Tay (yaw ~ pi), co duong vang preferred_route
+    assert tr.start_pose[0] > 4.8 and tr.start_pose[1] > 2.6 and abs(abs(tr.start_pose[2]) - math.pi) < 0.05, tr.start_pose
+    assert len(tr.preferred_route) >= 12, len(tr.preferred_route)
+    assert len(tr.traffic_lights) == 2, len(tr.traffic_lights)
+    g1_faces = sorted(lp['face'] for lp in tr.traffic_lights[0]['lights'])
+    assert g1_faces == ['east', 'south', 'west'], ('Khung den 1 phai co 3 mat (east/south/west)!', g1_faces)
+
+    # 2. Chay tron vong tren Express & Formex (ga 0.85 & MAX 1.00): 0 va cham, 0 vuot do, khong vao ngo cut, thay mat Nam!
+    total_stops = 0
+    for prof, v_fast, v_c, v_a, v_cr in (
+        ('reallife_express', 0.85, 0.42, 0.36, 0.38),
+        ('reallife_express', 1.00, 0.45, 0.38, 0.45),
+        ('reallife_formex', 0.85, 0.42, 0.36, 0.38),
+        ('reallife_formex', 1.00, 0.45, 0.38, 0.45),
+    ):
+        env = LidarSimEnv('decide_race_optimal', seed=42, max_steps=1100, sensor_spec={'sensor_profile': prof})
+        obs = env.reset('decide_race_optimal', seed=42)
+        nav = DecideLidarCamNavigator(
+            sense_params={'junction_bias': 0.0, 'use_cam_deadend': 1.0, 'v_cruise': v_cr},
+            tl_params={'use_cam_primary': 1.0, 'use_cam_low_obs': 1.0, 'v_cam_fast': v_fast,
+                       'v_cam_corner': v_c, 'v_cam_avoid': v_a},
+        )
+        saw_g1_south = False
+        saw_g2_west = False
+        entered_deadend = False
+        for _ in range(1100):
+            for d in obs.get('tl_dets', []):
+                if d.get('gantry_id') == 1 and d.get('face') == 'south':
+                    saw_g1_south = True
+                if d.get('gantry_id') == 2 and d.get('face') == 'west':
+                    saw_g2_west = True
+            out = nav.step(
+                obs['ranges_180'], obs['valid_180'], env.dt, obs['sim_t'],
+                tl_dets=obs['tl_dets'], cam_deadend=obs['cam_deadend'],
+                cam_wall_rays=obs['cam_wall_rays'], cam_wall_angles=obs['cam_wall_angles'],
+                cam_low_obs=obs['cam_low_obs'],
+            )
+            obs, _r, done, info = env.step((out['steer'], out['throttle']))
+            if env.y < 0.725 and env.x > 2.75:
+                entered_deadend = True
+            if done:
+                break
+        assert info['loop_completed'], (prof, v_fast, info)
+        assert info['collision_count'] == 0, (prof, v_fast, info)
+        assert info['red_violation_count'] == 0, (prof, v_fast, info)
+        assert saw_g1_south and saw_g2_west, (prof, v_fast, saw_g1_south, saw_g2_west)
+        assert not entered_deadend, (prof, v_fast)
+        total_stops += int(nav.tl_gate.stop_count)
+    assert total_stops >= 2, ('Phai co it nhat 2 lan dung den do tren 4 cau hinh!', total_stops)
+    print('[OK] test_race_optimal_route_and_three_face_gantry (4/4 Express+Formex @ 0.85 & MAX1.00 | 0 col, 0 red_viol, %d red stops)' % total_stops)
+
+
 def main():
     test_scenarios_and_raycaster()
     test_closed_loop_and_odom_accuracy()
@@ -851,10 +909,11 @@ def main():
     test_camera_deadend_threshold_and_fusion()
     test_camera_primary_fast_with_lidar_avoidance()
     test_camera_low_obstacle_detection_and_avoidance()
+    test_race_optimal_route_and_three_face_gantry()
     test_a2_left_deadend_reroute()
     test_real_dataset_calibration()
     test_web_ui_http_api()
-    print('\n=== TAT CA 15/15 TEST BUOC 2 & BAI 3 DECIDE (CAM PRIMARY + LOW-OBS AVOID + DEN 15s + GOC CUT) PASS 100%! ===')
+    print('\n=== TAT CA 16/16 TEST BUOC 2 & BAI 3 DECIDE (RACE OPTIMAL + 3-FACE TL + CAM PRIMARY + LOW-OBS) PASS 100%! ===')
     return 0
 
 
