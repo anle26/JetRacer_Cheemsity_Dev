@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>JetRacer SENSE — 2D LiDAR Simulator &amp; Real Replay</title>
+<title>JetRacer SENSE &amp; DECIDE — 2D LiDAR + Camera Traffic Light Simulator</title>
 <style>
   :root {
     --bg: #0b1120; --panel: #111827; --card: #1e293b; --border: #334155;
@@ -19,11 +19,16 @@
   header h1 { margin: 0; font-size: 16px; color: var(--blue); letter-spacing: .3px; }
   .badge { padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; background: #1d4ed8; color: #fff; }
   .badge.ok { background: #15803d; } .badge.warn { background: #b45309; } .badge.err { background: #b91c1c; }
-  .layout { display: grid; grid-template-columns: 1fr 390px; gap: 12px; padding: 12px; height: calc(100vh - 50px); }
-  .left-col { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
-  .canvas-row { display: grid; grid-template-columns: 1fr 320px; gap: 10px; flex: 1; min-height: 0; }
-  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; min-height: 0; }
-  .card h2 { margin: 0 0 8px; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; display: flex; justify-content: space-between; }
+  .layout { display: grid; grid-template-columns: 1fr 380px; gap: 10px; padding: 10px; height: calc(100vh - 50px); }
+  .left-col { display: flex; flex-direction: column; gap: 9px; min-height: 0; }
+  .map-row { flex: 1.25; min-height: 220px; display: flex; flex-direction: column; }
+  .sensor-row { display: grid; grid-template-columns: 1.45fr 1fr 1fr; gap: 9px; flex: 0 0 250px; min-height: 215px; }
+  .left-col.cam-expanded .map-row { flex: 0.72; min-height: 170px; }
+  .left-col.cam-expanded .sensor-row { flex: 1.35; grid-template-columns: 2.1fr 1.1fr 0.9fr; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 9px; display: flex; flex-direction: column; min-height: 0; }
+  .card h2 { margin: 0 0 6px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .mini-btn { padding: 2px 7px; border-radius: 5px; border: 1px solid var(--border); background: var(--card); color: var(--blue); font-size: 10px; font-weight: 700; cursor: pointer; text-transform: none; }
+  .mini-btn:hover { filter: brightness(1.18); }
   canvas { width: 100%; height: 100%; background: #070b14; border-radius: 8px; display: block; }
   .metrics { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
   .metric { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 8px; text-align: center; }
@@ -69,8 +74,9 @@
 </head>
 <body>
 <header>
-  <h1>JetRacer SENSE — 2D LiDAR Simulator &amp; Real Replay (jetracer_04 Calibrated)</h1>
+  <h1>JetRacer SENSE &amp; DECIDE — 2D LiDAR Obstacle Weave + Camera Traffic Light (jetracer_04)</h1>
   <div style="display:flex; gap:8px; align-items:center;">
+    <span id="badge-tl" class="badge ok hidden">CAM DEN: GO</span>
     <span id="badge-mode" class="badge">AUTO</span>
     <span id="badge-speed" class="badge ok">NHANH</span>
     <span id="badge-loop" class="badge warn">DANG CHAY</span>
@@ -79,17 +85,18 @@
 </header>
 
 <div class="layout">
-  <div class="left-col">
-    <div class="canvas-row">
-      <div class="card">
-        <h2><span>Sa Ban Smart City 2D (6.80m x 3.26m | 1:1 LiDAR)</span><span id="lbl-scenario" style="color:var(--blue)"></span></h2>
+  <div class="left-col" id="left-col">
+    <div class="map-row">
+      <div class="card" style="flex:1; min-height:0;">
+        <h2><span>Sa Ban Smart City 2D (6.80m x 3.26m | Camera BEV + LiDAR 2D)</span><span id="lbl-scenario" style="color:var(--blue)"></span></h2>
         <div class="editor-bar" id="editor-bar">
           <button class="tool-btn active" data-tool="select" onclick="setEditorTool('select')" title="Kéo vách/hộp/trụ để di chuyển; kéo 2 đầu vách để chỉnh dài/góc">✋ Kéo / Sửa</button>
           <button class="tool-btn" data-tool="barrier_snap" onclick="setEditorTool('barrier_snap')" title="Click vào hành lang để đặt vách chắn tự khớp tường (phím R đổi hướng)">🧱 + Vách khớp hẻm</button>
           <button class="tool-btn" data-tool="barrier_draw" onclick="setEditorTool('barrier_draw')" title="Kéo chuột từ điểm A sang B để vẽ vách tự do (giữ Shift để thẳng)">✏️ + Vẽ vách</button>
           <button class="tool-btn" data-tool="obstacle" onclick="setEditorTool('obstacle')" title="Click lên bản đồ để đặt vật cản hộp">🟥 + Hộp chặn</button>
           <button class="tool-btn" data-tool="circle" onclick="setEditorTool('circle')" title="Click lên bản đồ để đặt trụ tròn">🟠 + Trụ tròn</button>
-          <button class="tool-btn danger" data-tool="delete" onclick="setEditorTool('delete')" title="Click vào vách/hộp/trụ để xóa (hoặc Chuột phải ở mọi chế độ)">🗑️ Xóa</button>
+          <button class="tool-btn" data-tool="traffic_light" onclick="setEditorTool('traffic_light')" title="Click lên hành lang để đặt khung đèn giao thông Đỏ + 2 đèn đối chiều (phím R đổi hướng)">🚦 + Khung đèn</button>
+          <button class="tool-btn danger" data-tool="delete" onclick="setEditorTool('delete')" title="Click vào vách/hộp/trụ/khung đèn để xóa (hoặc Chuột phải ở mọi chế độ)">🗑️ Xóa</button>
           <span class="tool-sep"></span>
           <button class="tool-btn" id="btn-undo" onclick="undoTrack()" title="Hoàn tác (Ctrl+Z)">↩ Hoàn tác</button>
           <button class="tool-btn" onclick="restoreTrack()" title="Khôi phục vách &amp; vật cản mặc định của kịch bản">↺ Mặc định</button>
@@ -99,24 +106,35 @@
           <div class="map-toast" id="map-hint">Kéo vách/hộp để dịch chuyển • Chuột phải để xóa nhanh • Phím R xoay hướng</div>
         </div>
         <div class="legend">
-          <span><i class="dot" style="background:#22c55e"></i>Tia LiDAR that</span>
-          <span><i class="dot" style="background:#a3e635"></i>Đoạn tường nối thẳng 0°/90° (Manhattan)</span>
-          <span><i class="dot" style="background:#f43f5e"></i>Ngõ cụt chữ U 3 mặt kín</span>
-          <span><i class="dot" style="background:#38bdf8"></i>Tường cố định đang quét</span>
-          <span><i class="dot" style="background:#2dd4bf"></i>Bản đồ đã lưu tại ngã ba (A1/A2)</span>
-          <span><i class="dot" style="background:#f59e0b"></i>Tuong tai tao</span>
-          <span><i class="dot" style="background:#06b6d4"></i>Huong FTG</span>
-          <span><i class="dot" style="background:#38bdf8"></i>Quy dao that</span>
-          <span><i class="dot" style="background:#fb923c"></i>Odom Scan-Match</span>
-          <span><i class="dot" style="background:#ef4444"></i>Checkpoint trước cửa rẽ</span>
-          <span><i class="dot" style="background:#e879f9"></i>Tuong Ao khoa ngo cut</span>
-          <span><i class="dot" style="background:#facc15"></i>Nhánh chưa đi / đang thử</span>
-          <span><i class="dot" style="background:#4ade80"></i>Nhánh đã đi</span>
-          <span><i class="dot" style="background:#fb7185"></i>Nhánh bị chặn</span>
+          <span><i class="dot" style="background:#10b981"></i>Đường tâm Camera BEV</span>
+          <span><i class="dot" style="background:#facc15"></i>Camera góc cụt (ngưỡng)</span>
+          <span><i class="dot" style="background:#f97316"></i>LiDAR né vật cản</span>
+          <span><i class="dot" style="background:#ef4444"></i>Khung đèn (đỏ)</span>
+          <span><i class="dot" style="background:#22c55e"></i>Đèn Xanh/Đỏ 15s</span>
+          <span><i class="dot" style="background:#a3e635"></i>Tường 0°/90°</span>
+          <span><i class="dot" style="background:#38bdf8"></i>Map cố định</span>
+          <span><i class="dot" style="background:#e879f9"></i>Tường Ảo</span>
         </div>
       </div>
+    </div>
+
+    <div class="sensor-row">
       <div class="card">
-        <h2><span>Ego-Radar (giong Tab 2)</span><span id="lbl-infer" style="color:var(--green)">0.0 ms</span></h2>
+        <h2>
+          <span>📷 Camera FPV 3D (IMX219 · Mặt đường + Đèn + Góc cụt)</span>
+          <span style="display:flex; align-items:center; gap:6px;">
+            <span id="lbl-cam-tl" style="color:var(--green)">GO</span>
+            <button class="mini-btn" id="btn-expand-cam" onclick="toggleCamExpand()" title="Phóng to / Thu nhỏ cụm màn hình Camera">⛶ Phóng to</button>
+          </span>
+        </h2>
+        <canvas id="cv-cam"></canvas>
+      </div>
+      <div class="card">
+        <h2><span>🛣️ Camera BEV (Phân vùng đường + Pure Pursuit)</span><span id="lbl-bev-info" style="color:#10b981">--</span></h2>
+        <canvas id="cv-bev"></canvas>
+      </div>
+      <div class="card">
+        <h2><span>📡 Ego-Radar (LiDAR 2D Né Vật Cản)</span><span id="lbl-infer" style="color:var(--green)">0.0 ms</span></h2>
         <canvas id="cv-radar"></canvas>
       </div>
     </div>
@@ -125,7 +143,7 @@
       <div class="metric"><div class="lbl">Truoc / Trai / Phai</div><div class="val" id="m-flr">--</div></div>
       <div class="metric"><div class="lbl">Lai / Ga (Nav)</div><div class="val" id="m-cmd">--</div></div>
       <div class="metric"><div class="lbl">Khe An Toan Min</div><div class="val" id="m-cl">--</div></div>
-      <div class="metric"><div class="lbl">Va Cham</div><div class="val" id="m-col">0</div></div>
+      <div class="metric"><div class="lbl">Va Cham / Vuot Do</div><div class="val" id="m-col">0 / 0</div></div>
       <div class="metric"><div class="lbl">Quang Duong (That/Est)</div><div class="val" id="m-dist">--</div></div>
       <div class="metric"><div class="lbl">Tien Do / Thoi Gian</div><div class="val" id="m-prog">--</div></div>
     </div>
@@ -174,6 +192,14 @@
           <option value="ideal">Lý tưởng (360 tia sạch)</option>
         </select>
       </div>
+      <label class="chk"><input type="checkbox" id="chk-cam-primary" checked onchange="syncFlags()"> <b>📷 Camera dẫn đường chính (chạy nhanh) + LiDAR né vật cản</b></label>
+      <label class="chk"><input type="checkbox" id="chk-tl-cam" checked onchange="syncFlags()"> <b>Bài 3 DECIDE: Camera nhận Đèn Xanh/Đỏ (15s / 15s)</b></label>
+      <div class="btn-row" style="margin:4px 0 8px;">
+        <button class="ctrl blue" style="padding:5px 6px;font-size:11px;" onclick="setTlMode('auto')" title="Tự động chuyển chu kỳ Đỏ 15s ↔ Xanh 15s">🔄 Auto 15s/15s</button>
+        <button class="ctrl" style="padding:5px 6px;font-size:11px;background:#991b1b;border-color:#ef4444;color:#fff;" onclick="setTlMode('red')">🔴 Ép ĐỎ</button>
+        <button class="ctrl primary" style="padding:5px 6px;font-size:11px;" onclick="setTlMode('green')">🟢 Ép XANH</button>
+      </div>
+      <label class="chk"><input type="checkbox" id="chk-cam-deadend" checked onchange="syncFlags()"> <b>Camera góc cụt (line vàng) → tránh nhánh cụt trong ngưỡng (<span id="lbl-cam-de-th">2.25</span>m)</b></label>
       <label class="chk"><input type="checkbox" id="chk-temporal" checked onchange="syncFlags()"> Cố định điểm tường đã quét lên Map (Log-Odds 20s / 2.0m)</label>
       <label class="chk"><input type="checkbox" id="chk-manhattan" checked onchange="syncFlags()"> Nối đoạn tường thẳng vuông góc 0°/90° + nhận chữ U 3 mặt</label>
       <label class="chk"><input type="checkbox" id="chk-centering" checked onchange="syncFlags()"> Bám tâm 2 tường song song (Corridor Centering)</label>
@@ -250,9 +276,10 @@
       <div class="field" style="margin-bottom:6px;">
         <label>Bộ thông số đề xuất sẵn (bấm để nạp ngay)</label>
         <div class="btn-row" style="margin-bottom:2px;">
-          <button class="ctrl primary" id="pre-express" style="padding:5px 6px;font-size:11px;" onclick="applyPreset('express')" title="Khuyên dùng sau khi mở khóa Express 0x82 4kHz trên Jetson">⚡ Express 4kHz (Thi đấu)</button>
-          <button class="ctrl blue" id="pre-standard" style="padding:5px 6px;font-size:11px;" onclick="applyPreset('standard')" title="Bảo thủ khi chạy Standard 0x20 (2kHz) trên Formex thật">🛡️ Standard 2kHz</button>
-          <button class="ctrl warn" id="pre-extreme" style="padding:5px 6px;font-size:11px;" onclick="applyPreset('extreme')" title="An toàn tối đa khi LiDAR yếu nặng 87-160 pts / hẻm hẹp 51cm">🐢 Cực an toàn</button>
+          <button class="ctrl" id="pre-max" style="padding:5px 6px;font-size:11px;background:#b91c1c;border-color:#f87171;color:#fff;" onclick="applyPreset('max_speed')" title="Mở khóa 100% ga phần cứng (v_cam_fast=1.00) + hãm cua tự động + LiDAR né vật cản">🚀 MAX 100%</button>
+          <button class="ctrl primary" id="pre-express" style="padding:5px 6px;font-size:11px;" onclick="applyPreset('express')" title="Khuyên dùng sau khi mở khóa Express 0x82 4kHz trên Jetson">⚡ Express 4kHz</button>
+          <button class="ctrl blue" id="pre-standard" style="padding:5px 6px;font-size:11px;" onclick="applyPreset('standard')" title="Bảo thủ khi chạy Standard 0x20 (2kHz) trên Formex thật">🛡️ Standard</button>
+          <button class="ctrl warn" id="pre-extreme" style="padding:5px 6px;font-size:11px;" onclick="applyPreset('extreme')" title="An toàn tối đa khi LiDAR yếu nặng 87-160 pts / hẻm hẹp 51cm">🐢 An toàn</button>
         </div>
         <div class="hint" id="preset-desc" style="padding:5px 7px;margin-top:3px;">Đã nạp sẵn bộ thông số chuẩn thi đấu từ <b>sense_config.json</b> (Hybrid v3 + PersistentMap + Centering + DWA).</div>
       </div>
@@ -268,15 +295,16 @@
 
 <script>
 const SLIDER_SPECS = [
-  ['v_cruise', 'Ga chay thang nhanh (v_cruise)', 0.16, 0.45, 0.01],
-  ['v_turn', 'Ga vao cua (v_turn)', 0.12, 0.28, 0.01],
-  ['v_scan', 'Ga quet cham (v_scan)', 0.10, 0.22, 0.01],
-  ['steer_gain', 'Do nhay lai (steer_gain)', 0.70, 1.80, 0.05],
-  ['bubble_radius_m', 'Bong vat can (bubble m)', 0.10, 0.22, 0.005],
+  ['v_cam_fast', 'Ga thang Camera MAX 100% (v_cam_fast)', 0.24, 1.00, 0.01],
+  ['v_cam_corner', 'Ga om cua Camera (v_cam_corner)', 0.16, 0.70, 0.01],
+  ['v_cam_avoid', 'Ga LiDAR ne vat can (v_cam_avoid)', 0.14, 0.65, 0.01],
+  ['lidar_avoid_trigger_m', 'Tam LiDAR ne vat can (m)', 0.60, 2.00, 0.05],
+  ['cam_deadend_max_dist_m', 'Nguong Cam goc cut (m)', 0.80, 3.20, 0.05],
+  ['v_cruise', 'Ga chay thang LiDAR (v_cruise)', 0.16, 0.90, 0.01],
+  ['v_turn', 'Ga vao cua LiDAR (v_turn)', 0.12, 0.60, 0.01],
+  ['steer_gain', 'Do nhay lai FTG (steer_gain)', 0.70, 1.80, 0.05],
+  ['bubble_radius_m', 'Bong vat can LiDAR (m)', 0.10, 0.22, 0.005],
   ['wall_keep_dist_m', 'Giu cach tuong (m)', 0.14, 0.32, 0.01],
-  ['reverse_trigger_m', 'Nguong lui (m)', 0.16, 0.32, 0.01],
-  ['fov_deg', 'Goc nhin FOV (deg)', 65, 115, 5],
-  ['deadend_lookahead_m', 'Tam nhin ngo cut kin (m)', 1.0, 3.4, 0.1],
   ['junction_bias', 'Uu tien nga 3 (-1P / 0 / +1T)', -1.0, 1.0, 0.2],
 ];
 
@@ -298,12 +326,13 @@ let DRAG_STATE = null;    // {kind, index, handle, startWx, startWy, orig, pushe
 let DRAW_START = null;    // {x, y}
 
 const TOOL_HINTS = {
-  select: 'Kéo vách/hộp/trụ để dịch chuyển (kéo 2 đầu vách để đổi độ dài/góc) • Chuột phải để xóa • Del xóa mục chọn',
-  barrier_snap: 'Click vào bất kỳ hành lang nào để chắn vách tự khớp tường • Phím R đổi hướng (Tự động/Ngang/Dọc) • Chuột phải xóa',
+  select: 'Kéo vách/hộp/trụ/khung đèn để dịch chuyển • Chuột phải để xóa • Del xóa mục chọn',
+  barrier_snap: 'Click vào bất kỳ hành lang nào để chắn vách tự khớp tường • Phím R đổi hướng • Chuột phải xóa',
   barrier_draw: 'Nhấn giữ và kéo từ điểm A đến B để vẽ vách chắn tự do (giữ Shift để thẳng ngang/dọc)',
   obstacle: 'Click lên bản đồ để đặt hộp chặn xe • Chỉnh Rộng/Cao ở bảng bên phải (phím R đảo Rộng/Cao)',
   circle: 'Click lên bản đồ để đặt trụ tròn chặn xe • Chỉnh Bán kính ở bảng bên phải',
-  delete: 'Click vào bất kỳ vách chắn, hộp chặn hoặc trụ tròn nào để xóa ngay',
+  traffic_light: 'Click lên hành lang để đặt Khung đèn giao thông (khung Đỏ + 2 đèn đối chiều) • Phím R đổi hướng',
+  delete: 'Click vào bất kỳ vách chắn, hộp chặn, trụ tròn hoặc khung đèn nào để xóa ngay',
 };
 
 async function postAct(payload) {
@@ -325,7 +354,7 @@ async function postAct(payload) {
 function updateBlockerCount() {
   const el = document.getElementById('lbl-blocker-cnt');
   if (!el || !TRACK) return;
-  el.textContent = `Vách: ${(TRACK.barriers||[]).length} · Hộp: ${(TRACK.obstacles||[]).length} · Trụ: ${(TRACK.circles||[]).length}`;
+  el.textContent = `Vách: ${(TRACK.barriers||[]).length} · Hộp: ${(TRACK.obstacles||[]).length} · Trụ: ${(TRACK.circles||[]).length} · Đèn: ${(TRACK.traffic_lights||[]).length}`;
 }
 
 function updateUndoBtn(cnt) {
@@ -423,6 +452,10 @@ function buildSliders(params) {
     div.querySelector('input').addEventListener('input', e => {
       const nv = parseFloat(e.target.value);
       document.getElementById('sv-' + k).textContent = nv.toFixed(3).replace(/\.?0+$/,'');
+      if (k === 'cam_deadend_max_dist_m') {
+        const thEl = document.getElementById('lbl-cam-de-th');
+        if (thEl) thEl.textContent = nv.toFixed(2);
+      }
       const obj = {}; obj[k] = nv;
       postAct({action:'set_params', params: obj});
     });
@@ -460,6 +493,18 @@ function syncSliders(params) {
   if (chkDwa && params.use_dwa_critic !== undefined) {
     chkDwa.checked = Number(params.use_dwa_critic) >= 0.5;
   }
+  const chkCamDe = document.getElementById('chk-cam-deadend');
+  if (chkCamDe && params.use_cam_deadend !== undefined) {
+    chkCamDe.checked = Number(params.use_cam_deadend) >= 0.5;
+  }
+  const chkCamP = document.getElementById('chk-cam-primary');
+  if (chkCamP && params.use_cam_primary !== undefined) {
+    chkCamP.checked = Number(params.use_cam_primary) >= 0.5;
+  }
+  const thEl = document.getElementById('lbl-cam-de-th');
+  if (thEl && params.cam_deadend_max_dist_m !== undefined) {
+    thEl.textContent = Number(params.cam_deadend_max_dist_m).toFixed(2);
+  }
 }
 
 async function switchMode(m) {
@@ -490,9 +535,15 @@ function setSpeed(v) {
 }
 function syncFlags() {
   const spEl = document.getElementById('sel-sensor-profile');
+  const tlEl = document.getElementById('chk-tl-cam');
+  const cdEl = document.getElementById('chk-cam-deadend');
+  const cpEl = document.getElementById('chk-cam-primary');
   postAct({
     action:'set_flags',
     sensor_profile: spEl ? spEl.value : 'reallife_formex',
+    use_cam_primary: cpEl ? cpEl.checked : true,
+    use_tl_camera: tlEl ? tlEl.checked : true,
+    use_cam_deadend: cdEl ? cdEl.checked : true,
     use_temporal_map: document.getElementById('chk-temporal').checked,
     use_manhattan_lines: document.getElementById('chk-manhattan').checked,
     use_corridor_centering: document.getElementById('chk-centering').checked,
@@ -504,11 +555,30 @@ function syncFlags() {
     use_true_odom: document.getElementById('chk-odom').checked,
   });
 }
+function setTlMode(mode) {
+  postAct({action:'set_traffic_light_mode', mode});
+}
 const PARAM_PRESETS = {
-  express: {
-    label: '⚡ Express 4kHz (Khuyên dùng thi đấu): 220–290 pts Formex, ga thẳng 0.32 · cua 0.18 · quét 0.14 · bóng 0.145m · tắt đoán ngõ cụt từ xa.',
+  max_speed: {
+    label: '🚀 MAX SPEED (100% phần cứng): Ga thẳng Camera 1.00 (full PWM) · cua 0.45 · LiDAR né 0.38 · tự hãm cua sớm + soft-ramp chống sụt áp 5V!',
     sensor_profile: 'reallife_express',
     params: {
+      use_cam_primary: 1.0, v_cam_fast: 1.00, v_cam_corner: 0.45, v_cam_avoid: 0.38,
+      lidar_avoid_trigger_m: 1.35, cam_deadend_max_dist_m: 2.25,
+      v_cruise: 0.45, v_turn: 0.24, v_scan: 0.16, v_reverse: 0.24,
+      steer_gain: 1.20, bubble_radius_m: 0.145, wall_keep_dist_m: 0.21,
+      reverse_trigger_m: 0.22, reverse_duration_s: 0.68, fov_deg: 90,
+      deadend_lookahead_m: 2.55, junction_bias: 0.0,
+      use_temporal_map: 1.0, use_corridor_centering: 1.0, use_dwa_critic: 1.0,
+      use_anchor_memory: 1.0, use_deadend_lookahead: 0.0, use_adaptive_speed: 1.0,
+    },
+  },
+  express: {
+    label: '⚡ Express 4kHz (Cân bằng thi đấu): Camera thẳng 0.75 · cua 0.36 · LiDAR né 0.30 · Express 0x82 4kHz (220–290 pts).',
+    sensor_profile: 'reallife_express',
+    params: {
+      use_cam_primary: 1.0, v_cam_fast: 0.75, v_cam_corner: 0.36, v_cam_avoid: 0.30,
+      lidar_avoid_trigger_m: 1.28, cam_deadend_max_dist_m: 2.25,
       v_cruise: 0.32, v_turn: 0.18, v_scan: 0.14, v_reverse: 0.22,
       steer_gain: 1.20, bubble_radius_m: 0.145, wall_keep_dist_m: 0.21,
       reverse_trigger_m: 0.22, reverse_duration_s: 0.68, fov_deg: 90,
@@ -548,7 +618,7 @@ async function applyPreset(key) {
   if (!pre) return;
   const spEl = document.getElementById('sel-sensor-profile');
   if (spEl) spEl.value = pre.sensor_profile;
-  ['chk-temporal','chk-manhattan','chk-centering','chk-dwa','chk-anchor','chk-adapt-spd'].forEach(id => {
+  ['chk-cam-primary','chk-temporal','chk-manhattan','chk-centering','chk-dwa','chk-anchor','chk-adapt-spd'].forEach(id => {
     const c = document.getElementById(id);
     if (c) c.checked = true;
   });
@@ -559,6 +629,7 @@ async function applyPreset(key) {
   await postAct({
     action:'set_flags',
     sensor_profile: pre.sensor_profile,
+    use_cam_primary: true,
     use_temporal_map: true,
     use_manhattan_lines: true,
     use_corridor_centering: true,
@@ -656,6 +727,13 @@ function distPtSeg(px, py, x0, y0, x1, y1) {
 
 function hitTestBlocker(wx, wy) {
   if (!TRACK) return null;
+  const tls = TRACK.traffic_lights || [];
+  for (let i = tls.length - 1; i >= 0; i--) {
+    const g = tls[i];
+    if (wx >= g.x0 - 0.05 && wx <= g.x1 + 0.05 && wy >= g.y0 - 0.05 && wy <= g.y1 + 0.05) {
+      return {kind: 'traffic_light', index: i};
+    }
+  }
   const obs = TRACK.obstacles || [];
   for (let i = obs.length - 1; i >= 0; i--) {
     const [x0, y0, x1, y1] = obs[i];
@@ -768,6 +846,8 @@ function bindMapEditor() {
           CIRC_R = orig[2];
           document.getElementById('sl-circ-r').value = CIRC_R;
           document.getElementById('v-circ-r').textContent = CIRC_R.toFixed(3).replace(/0$/, '') + 'm';
+        } else if (hit.kind === 'traffic_light') {
+          orig = Object.assign({}, TRACK.traffic_lights[hit.index]);
         }
         DRAG_STATE = {
           kind: hit.kind, index: hit.index, handle: hit.handle || 'body',
@@ -792,6 +872,10 @@ function bindMapEditor() {
     } else if (EDIT_TOOL === 'circle') {
       postAct({action:'add_circle', cx:pt.x, cy:pt.y, r:CIRC_R}).then(r => {
         if (r && r.ok) SELECTED = {kind:'circle', index:r.index};
+      });
+    } else if (EDIT_TOOL === 'traffic_light') {
+      postAct({action:'add_traffic_light', cx:pt.x, cy:pt.y, orientation:SNAP_ORI}).then(r => {
+        if (r && r.ok) SELECTED = {kind:'traffic_light', index:r.index};
       });
     } else if (EDIT_TOOL === 'delete') {
       const hit = hitTestBlocker(pt.x, pt.y);
@@ -846,6 +930,15 @@ function bindMapEditor() {
         const cy = Math.max(r, Math.min(H - r, ocy + dy));
         TRACK.circles[DRAG_STATE.index] = [cx, cy, r, kind];
         payloadData = {cx, cy, r};
+      } else if (DRAG_STATE.kind === 'traffic_light') {
+        const o = DRAG_STATE.orig;
+        const cx = Math.max(0.25, Math.min(W - 0.25, o.cx + dx));
+        const cy = Math.max(0.25, Math.min(H - 0.25, o.cy + dy));
+        const g = TRACK.traffic_lights[DRAG_STATE.index];
+        const ddx = cx - g.cx, ddy = cy - g.cy;
+        g.cx = cx; g.cy = cy; g.x0 += ddx; g.x1 += ddx; g.y0 += ddy; g.y1 += ddy;
+        (g.lights || []).forEach(lp => { lp.x += ddx; lp.y += ddy; });
+        payloadData = {cx, cy};
       }
       DRAG_STATE.lastData = payloadData;
       const now = performance.now();
@@ -997,6 +1090,64 @@ function drawTrackAndCar(st) {
     }
   });
 
+  // Khung den giao thong tren cao (KHUNG DO + 2 VI TRI DEN OVAL/TRON DOI CHIEU - theo ban ve nguoi dung!)
+  const tlLiveMap = {};
+  if (st && st.traffic_light_states) {
+    st.traffic_light_states.forEach(t => { tlLiveMap[t.id] = t; });
+  }
+  (TRACK.traffic_lights || []).forEach((g, i) => {
+    const hov = isHit('traffic_light', i), sel = isSel('traffic_light', i);
+    const delHov = hov && EDIT_TOOL === 'delete';
+    const live = tlLiveMap[g.id] || {color: (g.mode === 'auto' ? 'red' : g.mode), rem_s: 0, mode: g.mode};
+    const rx = mx(g.x0), ry = my(g.y1);
+    const rw = (g.x1 - g.x0) * sc, rh = (g.y1 - g.y0) * sc;
+    // Nen mo ben duoi khung tren cao (xe van di xuyen qua duoc!)
+    ctx.fillStyle = live.color === 'red' ? 'rgba(239,68,68,0.11)'
+      : (live.color === 'yellow' ? 'rgba(250,204,21,0.11)' : 'rgba(34,197,94,0.09)');
+    ctx.fillRect(rx, ry, rw, rh);
+    // Bo khung DO dac trung (4px) + 4 cham chan sat goc
+    ctx.strokeStyle = delHov ? '#ffffff' : (sel || hov ? '#facc15' : '#ef4444');
+    ctx.lineWidth = (sel || hov) ? 5 : 3.8;
+    ctx.strokeRect(rx, ry, rw, rh);
+    ctx.fillStyle = '#fca5a5';
+    for (const [lx, ly] of [[g.x0, g.y0], [g.x1, g.y0], [g.x0, g.y1], [g.x1, g.y1]]) {
+      ctx.beginPath(); ctx.arc(mx(lx), my(ly), 3.2, 0, Math.PI * 2); ctx.fill();
+    }
+    // 2 vi tri den (hinh oval vien xanh la + loi sang mau DO / VANG / XANH theo trang thai live!)
+    const lampFill = live.color === 'red' ? '#ef4444' : (live.color === 'yellow' ? '#facc15' : '#22c55e');
+    const lampGlow = live.color === 'red' ? 'rgba(239,68,68,0.42)'
+      : (live.color === 'yellow' ? 'rgba(250,204,21,0.40)' : 'rgba(34,197,94,0.42)');
+    (g.lights || []).forEach(lp => {
+      const px = mx(lp.x), py = my(lp.y);
+      const isHoriz = g.orientation !== 'vertical';
+      const erx = isHoriz ? 5.5 : 9.0;
+      const ery = isHoriz ? 9.0 : 5.5;
+      // Vong hao quang theo mau den
+      ctx.fillStyle = lampGlow;
+      ctx.beginPath(); ctx.ellipse(px, py, erx + 5, ery + 5, 0, 0, Math.PI * 2); ctx.fill();
+      // Than den oval vien xanh la (dung ky hieu anh ve nguoi dung) + loi sang DO/VANG/XANH
+      ctx.fillStyle = lampFill;
+      ctx.strokeStyle = '#16a34a'; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.ellipse(px, py, erx, ery, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      // Mui ten nho chi chieu chieu den (mat den quay ve phia xe toi)
+      const fx = Math.cos(lp.facing_yaw), fy = Math.sin(lp.facing_yaw);
+      ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(px + fx * (erx + 2), py - fy * (ery + 2));
+      ctx.lineTo(px + fx * (erx + 10), py - fy * (ery + 10));
+      ctx.stroke();
+    });
+    // Nhan trang thai & dem nguoc ngay tren khung den
+    const lbl = live.mode === 'auto'
+      ? `${live.color.toUpperCase()} ${Number(live.rem_s || 0).toFixed(1)}s`
+      : `${live.color.toUpperCase()} (LOCK)`;
+    ctx.fillStyle = 'rgba(15,23,42,0.86)';
+    ctx.fillRect(rx + rw * 0.5 - 38, ry - 20, 76, 16);
+    ctx.fillStyle = lampFill; ctx.font = 'bold 11px Segoe UI'; ctx.textAlign = 'center';
+    ctx.fillText(lbl, rx + rw * 0.5, ry - 8);
+    ctx.textAlign = 'left';
+  });
+
   // Vong xuat phat / ve dich
   const [sx0, sy0] = TRACK.start_pose;
   ctx.strokeStyle = 'rgba(34,197,94,0.6)'; ctx.lineWidth = 2; ctx.setLineDash([5, 4]);
@@ -1089,13 +1240,95 @@ function drawTrackAndCar(st) {
     }
   }
 
-  // Tia huong muc tieu FTG (cyan)
+  // Duong tam BEV Pure Pursuit cua Camera (xanh luc dam khi Camera lai chinh; net dut mo khi LiDAR dang ne vat can!)
+  if (st.use_cam_primary !== false && st.cam_bev_path && st.cam_bev_path.length > 1) {
+    const camOwn = (st.control_owner === 'CAM_PRIMARY');
+    ctx.strokeStyle = camOwn ? '#10b981' : 'rgba(16,185,129,0.38)';
+    ctx.lineWidth = camOwn ? 3.2 : 1.8;
+    ctx.setLineDash(camOwn ? [] : [5, 4]);
+    ctx.beginPath();
+    st.cam_bev_path.forEach(([px, py], idx) => idx ? ctx.lineTo(mx(px), my(py)) : ctx.moveTo(mx(px), my(py)));
+    ctx.stroke();
+    ctx.setLineDash([]);
+    if (st.cam_bev_lookahead && camOwn) {
+      const [lx, ly] = st.cam_bev_lookahead;
+      ctx.fillStyle = '#4ade80'; ctx.strokeStyle = '#052e16'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(mx(lx), my(ly), 4.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
+  }
+
+  // Tia huong muc tieu FTG (cyan) / LiDAR ne vat can (cam)
   const ta = st.yaw + (st.target_deg || 0) * Math.PI / 180;
-  ctx.strokeStyle = '#06b6d4'; ctx.lineWidth = 2.5;
+  ctx.strokeStyle = (st.control_owner === 'LIDAR_AVOID') ? '#f97316' : '#06b6d4';
+  ctx.lineWidth = (st.control_owner === 'LIDAR_AVOID') ? 3.0 : 2.2;
   ctx.beginPath();
   ctx.moveTo(mx(st.x), my(st.y));
   ctx.lineTo(mx(st.x + 0.9 * Math.cos(ta)), my(st.y + 0.9 * Math.sin(ta)));
   ctx.stroke();
+
+  // Goc nhin Camera phat hien GOC CUT (2 line vang + cung nguong khoang cach, dung theo hinh nguoi dung!)
+  const camDe = st.cam_deadend;
+  if (st.use_cam_deadend !== false && camDe && camDe.cam_xy) {
+    const [cx0, cy0] = camDe.cam_xy;
+    const thM = Number(camDe.threshold_m || st.cam_deadend_max_dist_m || 2.25);
+    const halfFov = 28 * Math.PI / 180;
+    // Cung tron nguong khoang cach Camera (net dut mo)
+    ctx.strokeStyle = 'rgba(250,204,21,0.34)'; ctx.lineWidth = 1.4; ctx.setLineDash([5, 4]);
+    ctx.beginPath();
+    ctx.arc(mx(cx0), my(cy0), thM * sc, -(st.yaw + halfFov), -(st.yaw - halfFov));
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    if (camDe.detected && camDe.corner_left_xy && camDe.corner_right_xy) {
+      const [clx, cly] = camDe.corner_left_xy;
+      const [crx, cry] = camDe.corner_right_xy;
+      if (camDe.in_range) {
+        // Goc cut NAM TRONG NGUONG -> to vung vang + 2 line vang dam khoa vao 2 goc kin!
+        ctx.fillStyle = 'rgba(250,204,21,0.14)';
+        ctx.beginPath();
+        ctx.moveTo(mx(cx0), my(cy0));
+        ctx.lineTo(mx(clx), my(cly));
+        ctx.lineTo(mx(crx), my(cry));
+        ctx.closePath(); ctx.fill();
+
+        ctx.strokeStyle = '#facc15'; ctx.lineWidth = 3.2;
+        ctx.beginPath(); ctx.moveTo(mx(cx0), my(cy0)); ctx.lineTo(mx(clx), my(cly)); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(mx(cx0), my(cy0)); ctx.lineTo(mx(crx), my(cry)); ctx.stroke();
+
+        // Vach goc cut bi cam di thang
+        ctx.strokeStyle = '#f97316'; ctx.lineWidth = 4.5;
+        ctx.beginPath(); ctx.moveTo(mx(clx), my(cly)); ctx.lineTo(mx(crx), my(cry)); ctx.stroke();
+
+        // 2 cham goc kin
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath(); ctx.arc(mx(clx), my(cly), 4, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(mx(crx), my(cry), 4, 0, Math.PI * 2); ctx.fill();
+
+        const lxM = 0.5 * (mx(clx) + mx(crx)), lyM = Math.min(my(cly), my(cry)) - 10;
+        ctx.fillStyle = 'rgba(15,23,42,0.88)';
+        ctx.fillRect(lxM - 62, lyM - 13, 124, 17);
+        ctx.fillStyle = '#facc15'; ctx.font = 'bold 11px Segoe UI'; ctx.textAlign = 'center';
+        ctx.fillText(`CAM GÓC CỤT ${Number(camDe.dist_m).toFixed(2)}m`, lxM, lyM);
+        ctx.textAlign = 'left';
+      } else {
+        // Thay goc cut NHUNG QUA XA (> nguong) -> net dut mo, KHONG doi huong som!
+        ctx.strokeStyle = 'rgba(250,204,21,0.42)'; ctx.lineWidth = 1.6; ctx.setLineDash([6, 5]);
+        ctx.beginPath(); ctx.moveTo(mx(cx0), my(cy0)); ctx.lineTo(mx(clx), my(cly)); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(mx(cx0), my(cy0)); ctx.lineTo(mx(crx), my(cry)); ctx.stroke();
+        ctx.setLineDash([]);
+        const lxM = 0.5 * (mx(clx) + mx(crx)), lyM = Math.min(my(cly), my(cry)) - 8;
+        ctx.fillStyle = 'rgba(148,163,184,0.92)'; ctx.font = 'bold 10px Segoe UI'; ctx.textAlign = 'center';
+        ctx.fillText(`Xa ${Number(camDe.dist_m).toFixed(2)}m > ${thM.toFixed(2)}m`, lxM, lyM);
+        ctx.textAlign = 'left';
+      }
+    } else if (camDe.cone_left_xy && camDe.cone_right_xy) {
+      // Ve 2 tia mo nhe cua goc nhin Camera khi duong thang mo
+      ctx.strokeStyle = 'rgba(250,204,21,0.22)'; ctx.lineWidth = 1.3; ctx.setLineDash([4, 4]);
+      ctx.beginPath(); ctx.moveTo(mx(cx0), my(cy0)); ctx.lineTo(mx(camDe.cone_left_xy[0]), my(camDe.cone_left_xy[1])); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(mx(cx0), my(cy0)); ctx.lineTo(mx(camDe.cone_right_xy[0]), my(camDe.cone_right_xy[1])); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  }
 
   // Than xe OBB
   if (st.obb && st.obb.length === 4) {
@@ -1206,7 +1439,340 @@ function drawTrackAndCar(st) {
       ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2; ctx.setLineDash([5, 3]);
       ctx.beginPath(); ctx.arc(mx(MOUSE_W.x), my(MOUSE_W.y), Math.max(4, CIRC_R * sc), 0, Math.PI * 2);
       ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
+    } else if (EDIT_TOOL === 'traffic_light') {
+      const wG = 0.66, hG = 0.515;
+      ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 3; ctx.setLineDash([6, 4]);
+      ctx.strokeRect(mx(MOUSE_W.x - 0.5 * wG), my(MOUSE_W.y + 0.5 * hG), wG * sc, hG * sc);
+      ctx.setLineDash([]);
     }
+  }
+}
+
+function toggleCamExpand() {
+  const col = document.getElementById('left-col');
+  const btn = document.getElementById('btn-expand-cam');
+  if (!col) return;
+  const exp = col.classList.toggle('cam-expanded');
+  if (btn) btn.textContent = exp ? '🗗 Thu nhỏ' : '⛶ Phóng to';
+  if (LAST_SIM_STATE) {
+    setTimeout(() => {
+      drawTrackAndCar(LAST_SIM_STATE);
+      drawCameraFpv(LAST_SIM_STATE);
+      drawCameraBev(LAST_SIM_STATE);
+    }, 30);
+  }
+}
+
+function drawCameraFpv(st) {
+  const cv = document.getElementById('cv-cam');
+  if (!cv) return;
+  const [Wpx, Hpx] = resizeCanvas(cv);
+  const ctx = cv.getContext('2d');
+  ctx.clearRect(0, 0, Wpx, Hpx);
+
+  const scene = (st && st.cam_scene) || {w: 320, h: 240, gantries: [], obstacles: [], dets: []};
+  const sx = Wpx / Math.max(1, scene.w || 320);
+  const sy = Hpx / Math.max(1, scene.h || 240);
+  const horY = 108.5 * sy;
+
+  // 1. Phong nen phong thi dau (tren chan troi) + mat duong nhua den Smart City (duoi chan troi)
+  const sky = ctx.createLinearGradient(0, 0, 0, horY);
+  sky.addColorStop(0, '#0f172a'); sky.addColorStop(1, '#334155');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, Wpx, horY);
+  const road = ctx.createLinearGradient(0, horY, 0, Hpx);
+  road.addColorStop(0, '#1e293b'); road.addColorStop(0.35, '#111827'); road.addColorStop(1, '#050811');
+  ctx.fillStyle = road; ctx.fillRect(0, horY, Wpx, Hpx - horY);
+
+  // 2. Render 3D phoi canh 80 cot tuong Formex trang + dao xanh + vach chan (di chuyen & xoay theo xe that!)
+  const walls = scene.walls;
+  if (walls && walls.n > 0 && walls.y_top && walls.y_bot) {
+    const nC = walls.n;
+    const colW = Wpx / nC + 1.0;
+    for (let k = 0; k < nC; k++) {
+      const x = (k / nC) * Wpx;
+      const yt = walls.y_top[k] * sy;
+      const yb = walls.y_bot[k] * sy;
+      const dist = Number(walls.d[k] || 3.0);
+      const kind = Number((walls.kind && walls.kind[k]) || 0);
+      // Do sang Formex giam muot theo khoang cach tao chieu sau 3D chan thuc
+      const shade = Math.max(0.42, Math.min(1.0, 1.08 - dist * 0.14));
+      if (kind === 1) {
+        // Dao xanh la o mat tren cua tuong dao
+        const gTop = Math.max(horY - 18 * sy, yt - Math.max(3, 10 / Math.max(0.6, dist)) * sy);
+        ctx.fillStyle = `rgb(${Math.round(22 * shade)},${Math.round(115 * shade)},${Math.round(62 * shade)})`;
+        ctx.fillRect(x, gTop, colW, Math.max(1, yt - gTop));
+      }
+      if (kind === 2) {
+        // Vach chan ngang Formex (trang sang noi bat)
+        const v = Math.round(244 * shade);
+        ctx.fillStyle = `rgb(${v},${Math.round(241 * shade)},${Math.round(234 * shade)})`;
+      } else if (kind === 3) {
+        // Goc vat cheo 45 deg
+        const v = Math.round(220 * shade);
+        ctx.fillStyle = `rgb(${Math.round(205 * shade)},${v},${Math.round(235 * shade)})`;
+      } else {
+        // Tuong bao & tuong dao Formex trang
+        const v = Math.round(228 * shade);
+        ctx.fillStyle = `rgb(${v},${Math.round(233 * shade)},${Math.round(240 * shade)})`;
+      }
+      ctx.fillRect(x, yt, colW, Math.max(1, yb - yt));
+
+      // Vien cam/do sat chan tuong (giong sa ban Smart City that trong anh 201007!)
+      const baseH = Math.max(1.5, (yb - yt) * 0.085);
+      ctx.fillStyle = kind === 2 ? 'rgba(251,191,36,0.65)' : 'rgba(239,108,87,0.60)';
+      ctx.fillRect(x, yb - baseH, colW, baseH);
+      // Duong mep tren tuong
+      ctx.fillStyle = 'rgba(15,23,42,0.28)';
+      ctx.fillRect(x, yt, colW, 1.2);
+    }
+  }
+
+  // 3. Chieu duong tam BEV Pure Pursuit (xanh luc phat sang) ngay len mat duong 3D!
+  const fpvPath = (st && st.cam_fpv_path_px) || [];
+  if (st && st.use_cam_primary !== false && fpvPath.length > 1) {
+    const camOwn = (st.control_owner === 'CAM_PRIMARY');
+    ctx.strokeStyle = camOwn ? 'rgba(16,185,129,0.92)' : 'rgba(16,185,129,0.38)';
+    ctx.lineWidth = camOwn ? 4.0 : 2.0;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    if (!camOwn) ctx.setLineDash([6, 5]);
+    ctx.beginPath();
+    fpvPath.forEach(([u, v], idx) => idx ? ctx.lineTo(u * sx, v * sy) : ctx.moveTo(u * sx, v * sy));
+    ctx.stroke();
+    ctx.setLineDash([]);
+    // Ve 2 mep hanh lang uoc luong quanh duong tam
+    const tip = fpvPath[Math.min(fpvPath.length - 1, 5)];
+    if (tip && camOwn) {
+      ctx.fillStyle = '#4ade80'; ctx.strokeStyle = '#052e16'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(tip[0] * sx, tip[1] * sy, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
+  }
+
+  // 4. Vat can 3D (hop do / tru cam co phan bong & che khuat sau tuong — LiDAR la cam bien ne chinh!)
+  (scene.obstacles || []).forEach(o => {
+    const x = (o.cx - o.w * 0.5) * sx, y = (o.cy - o.h * 0.5) * sy;
+    const w = o.w * sx, h = o.h * sy;
+    const shade = Math.max(0.50, Math.min(1.0, 1.12 - o.d * 0.22));
+    if (o.circ) {
+      const grad = ctx.createLinearGradient(x, y, x + w, y);
+      grad.addColorStop(0, `rgba(${Math.round(190*shade)},${Math.round(75*shade)},12,0.95)`);
+      grad.addColorStop(0.45, `rgba(${Math.round(251*shade)},${Math.round(146*shade)},60,0.98)`);
+      grad.addColorStop(1, `rgba(${Math.round(160*shade)},${Math.round(60*shade)},10,0.95)`);
+      ctx.fillStyle = grad;
+      ctx.fillRect(x, y, w, h);
+      ctx.strokeStyle = '#fed7aa'; ctx.lineWidth = 1.2;
+      ctx.strokeRect(x, y, w, h);
+    } else {
+      ctx.fillStyle = `rgba(${Math.round(220*shade)},${Math.round(38*shade)},${Math.round(38*shade)},0.92)`;
+      ctx.fillRect(x, y, w, h);
+      // Mat tren hop tao khoi 3D
+      ctx.fillStyle = `rgba(${Math.round(248*shade)},${Math.round(113*shade)},${Math.round(113*shade)},0.92)`;
+      ctx.fillRect(x, y, w, Math.max(3, h * 0.16));
+      ctx.strokeStyle = '#fecaca'; ctx.lineWidth = 1.3;
+      ctx.strokeRect(x, y, w, h);
+    }
+    ctx.fillStyle = 'rgba(15,23,42,0.75)';
+    ctx.fillRect(x, Math.max(2, y - 13), 40, 12);
+    ctx.fillStyle = '#fde68a'; ctx.font = 'bold 9px Consolas, monospace';
+    ctx.fillText(`${o.d.toFixed(2)}m`, x + 3, Math.max(11, y - 4));
+  });
+
+  // 5. Khung sat den giao thong 3D (mau DO) chieu vao goc nhin camera
+  (scene.gantries || []).forEach(g => {
+    const top = g.top || [], bot = g.bot || [];
+    ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 3.0;
+    for (let k = 0; k < 4; k++) {
+      const a = top[k], b = bot[k];
+      if (a && b) {
+        ctx.beginPath(); ctx.moveTo(a[0] * sx, a[1] * sy); ctx.lineTo(b[0] * sx, b[1] * sy); ctx.stroke();
+      }
+    }
+    const edges = [[0,1],[1,2],[2,3],[3,0]];
+    edges.forEach(([i, j]) => {
+      if (top[i] && top[j]) {
+        ctx.beginPath(); ctx.moveTo(top[i][0] * sx, top[i][1] * sy); ctx.lineTo(top[j][0] * sx, top[j][1] * sy); ctx.stroke();
+      }
+    });
+  });
+
+  // 6. Ve den tron LED + khung bbox YOLO nhan dien CHI DEN XANH/DO
+  (scene.dets || []).forEach(d => {
+    const col = d.color === 'red' ? '#ef4444' : '#22c55e';
+    const cx = d.cx * sx, cy = d.cy * sy;
+    const rad = Math.max(5, 0.5 * d.h * sy);
+    ctx.fillStyle = d.color === 'red' ? 'rgba(239,68,68,0.42)' : 'rgba(34,197,94,0.42)';
+    ctx.beginPath(); ctx.arc(cx, cy, rad + 7, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = col; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.arc(cx, cy, rad, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    const [x1, y1, x2, y2] = d.bbox;
+    ctx.strokeStyle = col; ctx.lineWidth = 2.2;
+    ctx.strokeRect(x1 * sx - 2, y1 * sy - 2, (x2 - x1) * sx + 4, (y2 - y1) * sy + 4);
+    ctx.fillStyle = 'rgba(15,23,42,0.88)';
+    ctx.fillRect(Math.max(2, x1 * sx - 2), Math.max(2, y2 * sy + 3), 116, 15);
+    ctx.fillStyle = col; ctx.font = 'bold 10px Consolas, monospace';
+    ctx.fillText(`${d.class_name} ${d.conf.toFixed(2)} ${d.dist_m.toFixed(2)}m`, Math.max(4, x1 * sx), Math.max(13, y2 * sy + 14));
+  });
+
+  // 7. Vach goc cut phat hien boi Camera FPV (trong nguong -> vang dam; qua xa -> net dut xam)
+  const de = scene.deadend || (st && st.cam_deadend);
+  const deOn = st ? (st.use_cam_deadend !== false) : true;
+  if (deOn && de && de.detected && de.cam_box_px) {
+    const [bx1, by1, bx2, by2] = de.cam_box_px;
+    const inR = Boolean(de.in_range);
+    ctx.fillStyle = inR ? 'rgba(250,204,21,0.22)' : 'rgba(148,163,184,0.12)';
+    ctx.fillRect(bx1 * sx, by1 * sy, (bx2 - bx1) * sx, (by2 - by1) * sy);
+    ctx.strokeStyle = inR ? '#facc15' : '#94a3b8';
+    ctx.lineWidth = inR ? 2.4 : 1.4;
+    if (!inR) ctx.setLineDash([4, 4]);
+    ctx.strokeRect(bx1 * sx, by1 * sy, (bx2 - bx1) * sx, (by2 - by1) * sy);
+    ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(15,23,42,0.88)';
+    ctx.fillRect(Math.max(2, bx1 * sx), Math.max(2, by1 * sy - 16), 156, 15);
+    ctx.fillStyle = inR ? '#facc15' : '#cbd5e1';
+    ctx.font = 'bold 10px Consolas, monospace';
+    ctx.fillText(inR ? `GOC CUT ${Number(de.dist_m).toFixed(2)}m <= ${Number(de.threshold_m).toFixed(2)}m` : `XA ${Number(de.dist_m).toFixed(2)}m > ${Number(de.threshold_m).toFixed(2)}m`, Math.max(4, bx1 * sx + 3), Math.max(12, by1 * sy - 5));
+  }
+
+  // 8. HUD goc tren trai (quyen dieu khien + toc do + goc lai)
+  const owner = (st && st.control_owner) || '';
+  const hudCol = owner === 'CAM_PRIMARY' ? '#10b981' : (owner === 'LIDAR_AVOID' ? '#f97316' : (owner === 'CAM_TL_STOP' ? '#ef4444' : '#38bdf8'));
+  ctx.fillStyle = 'rgba(15,23,42,0.80)';
+  ctx.fillRect(6, 6, 178, 20);
+  ctx.fillStyle = hudCol;
+  ctx.fillRect(6, 6, 4, 20);
+  ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 10px Consolas, monospace';
+  const vNow = st ? Number(st.v || 0).toFixed(2) : '0.00';
+  const stNow = st ? Number(st.cmd_steer || 0).toFixed(2) : '0.00';
+  ctx.fillText(`${(st && st.nav_mode) || 'AUTO'} | v=${vNow} st=${stNow}`, 14, 19);
+
+  // 9. Thanh trang thai cong den & goc cut o day camera
+  const gate = (st && st.tl_gate) || {state: 'GO', light_color: 'none', stop_count: 0};
+  const camOn = st ? (st.use_tl_camera !== false) : true;
+  const deInRange = Boolean(deOn && de && de.detected && de.in_range);
+  const barCol = !camOn ? '#475569'
+    : (gate.state === 'WAIT_RED' ? '#b91c1c'
+      : (gate.state === 'APPROACH_RED' || deInRange ? '#b45309' : (owner === 'LIDAR_AVOID' ? '#ea580c' : '#15803d')));
+  ctx.fillStyle = 'rgba(15,23,42,0.84)'; ctx.fillRect(0, Hpx - 22, Wpx, 22);
+  ctx.fillStyle = barCol; ctx.fillRect(0, Hpx - 22, 6, 22);
+  ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 11px Segoe UI';
+  const txt = !camOn ? 'CAM DEN: TAT (chi LiDAR)'
+    : (gate.state === 'WAIT_RED' ? `🔴 DEN DO -> DUNG TRUOC KHUNG (da dung: ${gate.stop_count})`
+      : (gate.state === 'APPROACH_RED' ? `🔴 THAY DEN DO -> GIAM TOC TOI VACH`
+        : (deInRange ? `⚠️ CAM GOC CUT ${Number(de.dist_m).toFixed(2)}m -> BO NHANH THANG!`
+          : (owner === 'LIDAR_AVOID' ? `🛡️ LIDAR NE VAT CAN (Camera cho san!)`
+            : (owner === 'CAM_PRIMARY' ? `📷 CAM DAN DUONG NHANH (tam ${Number(st.cam_road_depth_m || 0).toFixed(1)}m)`
+              : (gate.light_color === 'green' ? `🟢 DEN XANH -> DI QUA KHUNG (${gate.stop_count})` : `CAM SAN SANG · DEN + GOC CUT (${gate.stop_count})`))))));
+  ctx.fillText(txt, 12, Hpx - 7);
+}
+
+function drawCameraBev(st) {
+  const cv = document.getElementById('cv-bev');
+  if (!cv) return;
+  const [Wpx, Hpx] = resizeCanvas(cv);
+  const ctx = cv.getContext('2d');
+  ctx.clearRect(0, 0, Wpx, Hpx);
+  if (!st) return;
+
+  // Toa do BEV tu tren xuong: xe o giua day (x=0 -> day, x=+2.4m -> dinh; y=+trai -> ben trai, y=-phai -> ben phai)
+  const maxX = 2.45, halfY = 1.35;
+  const padB = 22, padT = 10, padX = 10;
+  const sc = Math.min((Hpx - padB - padT) / maxX, (Wpx - 2 * padX) / (2 * halfY));
+  const ox = Wpx * 0.5, oy = Hpx - padB;
+  const bx = y => ox - y * sc;
+  const by = x => oy - x * sc;
+
+  // Nen toi + vong luoi cu ly (0.5m, 1.0m, 1.5m, 2.0m)
+  ctx.fillStyle = '#070b14'; ctx.fillRect(0, 0, Wpx, Hpx);
+  ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1;
+  ctx.fillStyle = '#64748b'; ctx.font = '10px Consolas, monospace';
+  for (const rM of [0.5, 1.0, 1.5, 2.0]) {
+    ctx.beginPath();
+    ctx.arc(ox, by(0.10), rM * sc, -Math.PI * 0.90, -Math.PI * 0.10);
+    ctx.stroke();
+    ctx.fillText(rM.toFixed(1) + 'm', ox + 4, by(0.10 + rM) - 2);
+  }
+
+  // 1. Vung mat duong Camera BEV phan vung duoc (to xanh ngoc mo giong Model 1 LaneRoadModel tren Jetson!)
+  const poly = st.cam_bev_poly_ego || [];
+  if (poly.length >= 3) {
+    ctx.fillStyle = 'rgba(16,185,129,0.22)';
+    ctx.strokeStyle = 'rgba(52,211,153,0.68)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(bx(0), by(0.10));
+    for (const [px, py] of poly) ctx.lineTo(bx(py), by(px));
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+  }
+
+  // 2. Cung nguong Camera goc cut (net dut vang)
+  const thM = Number(st.cam_deadend_max_dist_m || 2.25);
+  const de = st.cam_deadend;
+  if (st.use_cam_deadend !== false) {
+    const inR = Boolean(de && de.detected && de.in_range);
+    ctx.strokeStyle = inR ? '#facc15' : 'rgba(250,204,21,0.35)';
+    ctx.lineWidth = inR ? 2.2 : 1.2;
+    ctx.setLineDash([5, 4]);
+    const halfFov = 28 * Math.PI / 180;
+    ctx.beginPath();
+    ctx.arc(ox, by(0.10), Math.min(thM, maxX - 0.12) * sc, -Math.PI * 0.5 - halfFov, -Math.PI * 0.5 + halfFov);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // 3. Tuong Ao trong he xe (magenta)
+  if (st.virtual_walls_ego && st.virtual_walls_ego.length) {
+    ctx.strokeStyle = '#e879f9'; ctx.lineWidth = 3; ctx.setLineDash([5, 3]);
+    for (const [x0, y0, x1, y1] of st.virtual_walls_ego) {
+      if (Math.max(x0, x1) >= -0.1 && Math.min(x0, x1) <= maxX + 0.3) {
+        ctx.beginPath(); ctx.moveTo(bx(y0), by(x0)); ctx.lineTo(bx(y1), by(x1)); ctx.stroke();
+      }
+    }
+    ctx.setLineDash([]);
+  }
+
+  // 4. Chong lop diem vat can LiDAR trong vung truoc mat (do/cam de thay ro LiDAR ne vat can tren nen Camera BEV!)
+  const rRaw = st.ranges_180 || [], vRaw = st.valid_180 || [];
+  for (let i = 0; i < rRaw.length; i++) {
+    if (!vRaw[i]) continue;
+    const aDeg = -180 + i * 2;
+    if (Math.abs(aDeg) > 95) continue;
+    const rad = aDeg * Math.PI / 180;
+    const px = rRaw[i] * Math.cos(rad), py = rRaw[i] * Math.sin(rad);
+    if (px < -0.1 || px > maxX || Math.abs(py) > halfY) continue;
+    const inTube = (px > 0.14 && px < 1.28 && Math.abs(py) <= 0.17);
+    ctx.fillStyle = inTube ? '#ef4444' : 'rgba(249,115,22,0.75)';
+    ctx.fillRect(bx(py) - (inTube ? 2.2 : 1.4), by(px) - (inTube ? 2.2 : 1.4), inTube ? 4.4 : 2.8, inTube ? 4.4 : 2.8);
+  }
+
+  // 5. Duong tam Pure Pursuit BEV cua Camera + cham Lookahead!
+  const bPath = st.cam_bev_path_ego || [];
+  const camOwn = (st.control_owner === 'CAM_PRIMARY');
+  if (bPath.length > 1) {
+    ctx.strokeStyle = camOwn ? '#10b981' : 'rgba(16,185,129,0.45)';
+    ctx.lineWidth = camOwn ? 3.2 : 1.8;
+    ctx.beginPath();
+    bPath.forEach(([px, py], idx) => idx ? ctx.lineTo(bx(py), by(px)) : ctx.moveTo(bx(py), by(px)));
+    ctx.stroke();
+  }
+  const la = st.cam_bev_lookahead_ego;
+  if (la) {
+    ctx.fillStyle = camOwn ? '#4ade80' : '#94a3b8';
+    ctx.strokeStyle = '#052e16'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.arc(bx(la[1]), by(la[0]), 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  }
+
+  // 6. Hinh xe o day BEV
+  ctx.fillStyle = 'rgba(56,189,248,0.85)'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5;
+  ctx.fillRect(ox - 0.08 * sc, by(0.125), 0.16 * sc, 0.25 * sc);
+  ctx.strokeRect(ox - 0.08 * sc, by(0.125), 0.16 * sc, 0.25 * sc);
+
+  const bevLbl = document.getElementById('lbl-bev-info');
+  if (bevLbl) {
+    const dep = Number(st.cam_road_depth_m || 0).toFixed(1);
+    const crv = Number(st.cam_curvature_deg || 0).toFixed(0);
+    bevLbl.textContent = camOwn ? `CAM ${dep}m · ${crv}°` : (st.control_owner === 'LIDAR_AVOID' ? 'LIDAR NE' : `${dep}m`);
+    bevLbl.style.color = camOwn ? '#10b981' : (st.control_owner === 'LIDAR_AVOID' ? '#f97316' : '#94a3b8');
   }
 }
 
@@ -1418,11 +1984,37 @@ function updateUI(data) {
   document.getElementById('m-flr').textContent = `${(st.min_front_m||0).toFixed(2)} / ${(st.min_left_m||0).toFixed(2)} / ${(st.min_right_m||0).toFixed(2)}`;
   document.getElementById('m-cmd').textContent = `${s.cmd_steer.toFixed(2)} / ${s.cmd_throttle.toFixed(2)}`;
   document.getElementById('m-cl').textContent = `${s.min_clearance_m.toFixed(3)}m`;
-  document.getElementById('m-col').textContent = String(s.collision_count);
+  document.getElementById('m-col').textContent = `${s.collision_count} / ${s.red_violation_count || 0}`;
   document.getElementById('m-dist').textContent = `${s.travel_dist_m.toFixed(1)} / ${s.nav_travel_m.toFixed(1)}m`;
   document.getElementById('m-prog').textContent = `${Math.round(s.wp_progress*100)}% | ${s.sim_t.toFixed(1)}s`;
 
+  const tlBadge = document.getElementById('badge-tl');
+  const camLbl = document.getElementById('lbl-cam-tl');
+  const gate = s.tl_gate || {state:'GO', light_color:'none', stop_count:0};
+  const hasTl = (TRACK && TRACK.traffic_lights && TRACK.traffic_lights.length > 0);
+  if (tlBadge) {
+    if (!hasTl) {
+      tlBadge.className = 'badge hidden';
+    } else if (s.use_tl_camera === false) {
+      tlBadge.className = 'badge'; tlBadge.textContent = 'CAM DEN: TAT';
+    } else if (gate.state === 'WAIT_RED') {
+      tlBadge.className = 'badge err'; tlBadge.textContent = '🔴 DEN DO · DUNG';
+    } else if (gate.state === 'APPROACH_RED' || gate.state === 'APPROACH_YELLOW') {
+      tlBadge.className = 'badge warn'; tlBadge.textContent = '🟡 GIAM TOC DEN';
+    } else if (gate.light_color === 'green') {
+      tlBadge.className = 'badge ok'; tlBadge.textContent = '🟢 DEN XANH · DI';
+    } else {
+      tlBadge.className = 'badge ok'; tlBadge.textContent = `CAM DEN: GO (${gate.stop_count})`;
+    }
+  }
+  if (camLbl) {
+    camLbl.textContent = gate.state === 'WAIT_RED' ? 'DUNG DO' : (gate.light_color === 'green' ? 'XANH · DI' : gate.state);
+    camLbl.style.color = gate.state === 'WAIT_RED' ? 'var(--red)' : (gate.state.startsWith('APPROACH') ? 'var(--amber)' : 'var(--green)');
+  }
+
   drawTrackAndCar(s);
+  drawCameraFpv(s);
+  drawCameraBev(s);
   drawEgoRadar(s.ranges_180, s.valid_180, s.recon_180, s.recon_mask, s.target_deg, null, s.manhattan_segs_ego, s.u_pocket_segs_ego);
   renderLog(s.event_log || []);
 }
@@ -1458,6 +2050,8 @@ async function boot() {
     const opt = document.createElement('option');
     opt.value = sc;
     const scLabels = {
+      decide_lidar_tl_weave: '⭐ Bài 3 DECIDE: LiDAR luồn vật cản T/P + Cam Đèn Xanh/Đỏ',
+      decide_slalom_two_lights: '⭐ Bài 3 DECIDE nâng cao: 2 Khung đèn + Slalom T/P',
       a2_left_deadend: 'A2 · Rẽ trái vào ngõ cụt',
       reallife_formex_track: 'Sa bàn Formex thực tế (data_lidar_reallife)',
       photo_t_deadend_branch2: 'Ảnh thực tế: Nhánh 1 cụt → lưu map & quay về Đường 2',

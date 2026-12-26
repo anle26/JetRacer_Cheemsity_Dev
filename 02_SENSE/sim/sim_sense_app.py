@@ -46,6 +46,11 @@ from sim.lidar_sim_env import (  # noqa: E402
     LidarSimEnv,
     calibrate_from_dataset,
 )
+from smart_city.decide import (  # noqa: E402
+    DecideCamPrimaryArbitrator,
+    DecideTrafficLightGate,
+    load_decide_config,
+)
 from smart_city.lidar_io import load_sense_config, save_sense_config  # noqa: E402
 from smart_city.sense import LidarGapNavigator  # noqa: E402
 
@@ -208,9 +213,23 @@ class SimSenseEngine(object):
             scenario=scenario, seed=seed,
             sensor_spec={'sensor_profile': self.sensor_profile, 'realistic_noise': self.realistic_noise},
             domain_randomization=self.domain_rand,
-            max_steps=1600,
+            max_steps=1800,
         )
         self.nav = LidarGapNavigator(params=init_nav)
+        try:
+            dcfg = load_decide_config()
+            init_tl = dict(dcfg.get('traffic_light_gate', {}))
+        except Exception:
+            init_tl = {}
+        self.tl_gate = DecideTrafficLightGate(params=init_tl)
+        self.cam_arb = DecideCamPrimaryArbitrator(params=init_tl)
+        for k_cd in ('use_cam_deadend', 'cam_deadend_min_dist_m', 'cam_deadend_max_dist_m', 'cam_deadend_confirm_hits'):
+            if k_cd in init_tl:
+                self.nav.update_params({k_cd: init_tl[k_cd]})
+        self.env.cam_deadend_min_dist_m = float(self.nav.params.get('cam_deadend_min_dist_m', 0.45))
+        self.env.cam_deadend_max_dist_m = float(self.nav.params.get('cam_deadend_max_dist_m', 2.25))
+        self._last_tl_ev_n = 0
+        self._last_tl_gate_out = None
         self.replayer = None
         self._last_nav_out = None
         self._last_infer_ms = 0.0
@@ -225,7 +244,8 @@ class SimSenseEngine(object):
 
         self._reset_sim_locked()
         if self.env.scenario == A2_LEFT_DEADEND:
-            self.nav.update_params({'use_deadend_lookahead': 0.0})
+            self.nav.update_params({'use_deadend_lookahead': 0.0, 'use_cam_deadend': 0.0})
+            self.cam_arb.update_params({'use_cam_primary': 0.0})
         self._stop_evt = threading.Event()
         self._thread = threading.Thread(target=self._loop, daemon=True)
         self._thread.start()
@@ -281,13 +301,27 @@ class SimSenseEngine(object):
             self._undo_stack = []
             self._track_rev += 1
         self.nav.reset()
+        self.tl_gate.reset()
+        self.cam_arb.reset()
+        self._last_tl_ev_n = 0
         self._demo_turn_pending = self.env.scenario == A2_LEFT_DEADEND
         self._est_world_traj = [(round(self.env.start_x, 3), round(self.env.start_y, 3))]
         t0 = time.perf_counter()
-        self._last_nav_out = self.nav.step(
+        gate0 = self.tl_gate.update(obs.get('tl_dets', []), self.env.dt, obs['sim_t'])
+        self._last_tl_gate_out = gate0
+        lidar_out0 = self.nav.step(
             obs['ranges_180'], obs['valid_180'], self.env.dt, obs['sim_t'],
             odom=obs['odom'] if self.use_true_odom else None,
             odom_valid=self.use_true_odom,
+            external_stop=gate0['stop'],
+            external_speed_cap=gate0['speed_cap'],
+            external_mode=gate0['mode'] if gate0['state'] != 'GO' else None,
+            cam_deadend=obs.get('cam_deadend'),
+        )
+        self._last_nav_out = self.cam_arb.arbitrate(
+            self.nav, lidar_out0, gate0, self.env.dt, obs['sim_t'],
+            cam_wall_rays=obs.get('cam_wall_rays'),
+            cam_wall_angles=obs.get('cam_wall_angles'),
         )
         self._last_infer_ms = (time.perf_counter() - t0) * 1000.0
 
@@ -317,10 +351,25 @@ class SimSenseEngine(object):
         obs = self.env._get_obs()
         self._request_demo_turn(obs['sim_t'])
         t0 = time.perf_counter()
-        nav_out = self.nav.step(
+        gate = self.tl_gate.update(obs.get('tl_dets', []), self.env.dt, obs['sim_t'])
+        self._last_tl_gate_out = gate
+        if len(self.tl_gate.event_log) > self._last_tl_ev_n:
+            for ev in self.tl_gate.event_log[self._last_tl_ev_n:]:
+                self.nav._log(ev['t'], ev['msg'])
+            self._last_tl_ev_n = len(self.tl_gate.event_log)
+        lidar_out = self.nav.step(
             obs['ranges_180'], obs['valid_180'], self.env.dt, obs['sim_t'],
             odom=obs['odom'] if self.use_true_odom else None,
             odom_valid=self.use_true_odom,
+            external_stop=gate['stop'],
+            external_speed_cap=gate['speed_cap'],
+            external_mode=gate['mode'] if gate['state'] != 'GO' else None,
+            cam_deadend=obs.get('cam_deadend'),
+        )
+        nav_out = self.cam_arb.arbitrate(
+            self.nav, lidar_out, gate, self.env.dt, obs['sim_t'],
+            cam_wall_rays=obs.get('cam_wall_rays'),
+            cam_wall_angles=obs.get('cam_wall_angles'),
         )
         self._last_infer_ms = (time.perf_counter() - t0) * 1000.0
         self._last_nav_out = nav_out
@@ -373,12 +422,17 @@ class SimSenseEngine(object):
     def init_payload(self):
         with self.lock:
             self.policies = self._discover_policies()
+            merged_params = dict(self.nav.params)
+            for k_c in ('use_cam_primary', 'v_cam_fast', 'v_cam_corner', 'v_cam_avoid', 'lidar_avoid_trigger_m'):
+                if k_c in self.cam_arb.params:
+                    merged_params[k_c] = self.cam_arb.params[k_c]
             return {
                 'scenarios': SIM_SCENARIO_NAMES,
                 'sessions': self.sessions,
                 'policies': self.policies,
                 'policy_path': self.policy_path,
-                'params': dict(self.nav.params),
+                'params': merged_params,
+                'tl_params': dict(self.tl_gate.params),
                 'calib': self.calib,
                 'track': self.env.track.to_dict(),
                 'track_rev': self._track_rev,
@@ -510,6 +564,74 @@ class SimSenseEngine(object):
                  round(float(s[2]), 3), round(float(s[3]), 3)]
                 for s in getattr(self.nav, 'last_u_pocket_segs', [])
             ]
+            st['tl_gate'] = dict(self._last_tl_gate_out) if self._last_tl_gate_out else {
+                'state': 'GO', 'mode': 'GO', 'stop': False, 'light_color': 'none', 'stop_count': 0, 'dist_m': None, 'det': None
+            }
+            st['use_tl_camera'] = float(self.tl_gate.params.get('use_tl_camera', 1.0)) >= 0.5
+            st['use_cam_deadend'] = float(self.nav.params.get('use_cam_deadend', 1.0)) >= 0.5
+            st['cam_deadend_max_dist_m'] = float(self.nav.params.get('cam_deadend_max_dist_m', 2.25))
+            st['cam_deadend_active'] = bool(getattr(self.nav, 'last_cam_deadend_active', False))
+            st['cam_deadend_triggers'] = int(getattr(self.nav, 'cam_deadend_triggers', 0))
+            st['use_cam_primary'] = float(self.cam_arb.params.get('use_cam_primary', 1.0)) >= 0.5
+            st['control_owner'] = str(out.get('control_owner', self.cam_arb.owner))
+            cd = out.get('cam_drive') or self.cam_arb.last_cam_drive
+            # Chieu 61 tia ranh gioi mat duong BEV (he xe) + duong tam Pure Pursuit de ve man hinh Camera BEV & FPV 3D!
+            cw_r = getattr(self.env, 'last_cam_wall_rays', None)
+            cw_a = getattr(self.env, 'last_cam_wall_angles', None)
+            if cw_r is not None and cw_a is not None:
+                st['cam_bev_poly_ego'] = [
+                    [round(0.10 + float(cw_r[k]) * math.cos(float(cw_a[k])), 3),
+                     round(float(cw_r[k]) * math.sin(float(cw_a[k])), 3)]
+                    for k in range(len(cw_r))
+                ]
+            else:
+                st['cam_bev_poly_ego'] = []
+            # Chieu Tuong Ao sang he xe de ve tren man hinh Camera BEV
+            vw_ego = []
+            if self.nav.virtual_walls:
+                ex_l0, ey_l0, eyaw_l0 = self.nav.est_pose
+                ce0, se0 = math.cos(eyaw_l0), math.sin(eyaw_l0)
+                for wx0, wy0, wx1, wy1 in self.nav.virtual_walls:
+                    dx0, dy0 = wx0 - ex_l0, wy0 - ey_l0
+                    dx1, dy1 = wx1 - ex_l0, wy1 - ey_l0
+                    vw_ego.append([
+                        round(dx0 * ce0 + dy0 * se0, 3), round(-dx0 * se0 + dy0 * ce0, 3),
+                        round(dx1 * ce0 + dy1 * se0, 3), round(-dx1 * se0 + dy1 * ce0, 3),
+                    ])
+            st['virtual_walls_ego'] = vw_ego
+            if cd and cd.get('valid') and cd.get('path_local'):
+                st['cam_bev_path'] = [
+                    list(_veh_to_w(p[0], p[1])) for p in cd['path_local']
+                ]
+                st['cam_bev_path_ego'] = cd['path_local']
+                la_l = cd.get('lookahead_local')
+                st['cam_bev_lookahead'] = list(_veh_to_w(la_l[0], la_l[1])) if la_l else None
+                st['cam_bev_lookahead_ego'] = la_l
+                st['cam_road_depth_m'] = cd.get('road_depth_m', 0.0)
+                st['cam_curvature_deg'] = cd.get('curvature_deg', 0.0)
+                # Chieu duong tam Pure Pursuit (z=0) len khung Camera FPV 320x240!
+                fx_c, fy_c, cz_c = 132.0, 165.0, 0.14
+                cp_c, sp_c = math.cos(math.radians(-4.0)), math.sin(math.radians(-4.0))
+                fpv_path = []
+                for plx, ply in cd['path_local']:
+                    xf = float(plx) - 0.10
+                    yl = float(ply)
+                    xr = xf * cp_c + (-cz_c) * sp_c
+                    zr = (-cz_c) * cp_c - xf * sp_c
+                    if xr > 0.12:
+                        u_p = 160.0 - (yl / xr) * fx_c
+                        v_p = 120.0 - (zr / xr) * fy_c
+                        if -20.0 <= u_p <= 340.0 and 60.0 <= v_p <= 250.0:
+                            fpv_path.append([round(u_p, 1), round(v_p, 1)])
+                st['cam_fpv_path_px'] = fpv_path
+            else:
+                st['cam_bev_path'] = []
+                st['cam_bev_path_ego'] = []
+                st['cam_bev_lookahead'] = None
+                st['cam_bev_lookahead_ego'] = None
+                st['cam_road_depth_m'] = 0.0
+                st['cam_curvature_deg'] = 0.0
+                st['cam_fpv_path_px'] = []
             return {
                 'mode': self.mode,
                 'running': self.running,
@@ -564,7 +686,11 @@ class SimSenseEngine(object):
                     elif sc != 'photo_layout' and abs(self.nav.params.get('junction_bias', 0.0) - 0.8) < 0.01:
                         self.nav.update_params({'junction_bias': 0.0})
                     if sc == A2_LEFT_DEADEND:
-                        self.nav.update_params({'use_deadend_lookahead': 0.0})
+                        self.nav.update_params({'use_deadend_lookahead': 0.0, 'use_cam_deadend': 0.0})
+                        self.cam_arb.update_params({'use_cam_primary': 0.0})
+                    else:
+                        self.nav.update_params({'use_cam_deadend': float(self.tl_gate.params.get('use_cam_deadend', 1.0))})
+                        self.cam_arb.update_params({'use_cam_primary': float(self.tl_gate.params.get('use_cam_primary', 1.0))})
                     self._reset_sim_locked(keep_track=False)
                     self.running = (self.mode == 'auto')
                 return {'ok': True, 'track': self.env.track.to_dict(), 'track_rev': self._track_rev,
@@ -587,6 +713,12 @@ class SimSenseEngine(object):
             elif act == 'set_params':
                 updates = body.get('params', {})
                 self.nav.update_params(updates)
+                self.tl_gate.update_params(updates)
+                self.cam_arb.update_params(updates)
+                if 'cam_deadend_max_dist_m' in updates or 'cam_deadend_min_dist_m' in updates:
+                    self.env.cam_deadend_min_dist_m = float(self.nav.params.get('cam_deadend_min_dist_m', 0.45))
+                    self.env.cam_deadend_max_dist_m = float(self.nav.params.get('cam_deadend_max_dist_m', 2.25))
+                    self.env.refresh_sensor_after_map_edit()
                 if self.replayer is not None:
                     self.replayer.nav.update_params(updates)
             elif act == 'set_flags':
@@ -618,6 +750,16 @@ class SimSenseEngine(object):
                     self.nav.update_params({'use_corridor_centering': 1.0 if body['use_corridor_centering'] else 0.0})
                 if 'use_dwa_critic' in body:
                     self.nav.update_params({'use_dwa_critic': 1.0 if body['use_dwa_critic'] else 0.0})
+                if 'use_tl_camera' in body:
+                    self.tl_gate.update_params({'use_tl_camera': 1.0 if body['use_tl_camera'] else 0.0})
+                if 'use_cam_deadend' in body:
+                    val_cd = 1.0 if body['use_cam_deadend'] else 0.0
+                    self.nav.update_params({'use_cam_deadend': val_cd})
+                    self.tl_gate.update_params({'use_cam_deadend': val_cd})
+                if 'use_cam_primary' in body:
+                    val_cp = 1.0 if body['use_cam_primary'] else 0.0
+                    self.tl_gate.update_params({'use_cam_primary': val_cp})
+                    self.cam_arb.update_params({'use_cam_primary': val_cp})
                 if 'speed_mult' in body:
                     self.speed_mult = float(body['speed_mult'])
                 self.env.base_sensor['realistic_noise'] = self.realistic_noise
@@ -676,6 +818,35 @@ class SimSenseEngine(object):
                     r=body.get('r', 0.07), kind=body.get('kind', 'cylinder'),
                 )
                 return self._track_edit_resp_locked(True, {'kind': 'circle', 'index': idx})
+            elif act == 'add_traffic_light':
+                self._push_undo_locked()
+                idx = self.env.track.add_traffic_light(
+                    body.get('cx', 0.0), body.get('cy', 0.0),
+                    orientation=body.get('orientation', 'auto'),
+                    mode=body.get('mode', 'auto'),
+                    red_s=body.get('red_s', 15.0),
+                    green_s=body.get('green_s', 15.0),
+                )
+                if idx is None:
+                    self._undo_stack.pop()
+                    return {'ok': False, 'error': 'Khong dat duoc khung den ben trong dao'}
+                return self._track_edit_resp_locked(True, {'kind': 'traffic_light', 'index': idx})
+            elif act == 'set_traffic_light_mode':
+                mode_tl = str(body.get('mode', 'auto')).lower()
+                idx_tl = body.get('index', None)
+                targets = (
+                    [int(idx_tl)] if idx_tl is not None and 0 <= int(idx_tl) < len(self.env.track.traffic_lights)
+                    else list(range(len(self.env.track.traffic_lights)))
+                )
+                for ti in targets:
+                    g = self.env.track.traffic_lights[ti]
+                    g['mode'] = mode_tl
+                    if 'red_s' in body:
+                        g['red_s'] = max(1.0, float(body['red_s']))
+                    if 'green_s' in body:
+                        g['green_s'] = max(1.0, float(body['green_s']))
+                self.env.refresh_sensor_after_map_edit()
+                return self._track_edit_resp_locked(True)
             elif act == 'update_blocker':
                 kind = str(body.get('kind', ''))
                 idx = int(body.get('index', -1))

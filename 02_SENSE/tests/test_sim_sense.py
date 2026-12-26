@@ -578,6 +578,202 @@ def test_reallife_weak_formex_lidar_hybrid_v3():
     print('[OK] test_reallife_weak_formex_lidar_hybrid_v3 (PersistentMap + Manhattan 0/90 walls + JunctionMap snapshot/restore + reallife_extreme 0 col)')
 
 
+def test_decide_lidar_weave_and_traffic_light_camera():
+    """Kiem thu Bai 3 DECIDE: LiDAR luon vat can Trai/Phai/Giua + Camera CHI nhan den xanh/do."""
+    from smart_city.decide import DecideLidarCamNavigator, DecideTrafficLightGate
+
+    # 1. Camera chi phan ung voi tl_red/tl_green, bo qua bien bao khac va tl_yellow
+    gate = DecideTrafficLightGate()
+    sign_only = [
+        {'class_name': 'sign_stop', 'conf': 0.95, 'cx': 220, 'cy': 30, 'w': 30, 'h': 30},
+        {'class_name': 'tl_yellow', 'conf': 0.95, 'cx': 220, 'cy': 30, 'w': 20, 'h': 20},
+    ]
+    g0 = gate.update(sign_only, 0.12, 0.12)
+    assert g0['state'] == 'GO' and not g0['stop'] and g0['light_color'] == 'none', g0
+
+    # 2. Den do -> APPROACH_RED -> toi vach -> WAIT_RED -> giu phanh suot 15s DO -> DEN XANH -> GO
+    red_far = [{'class_name': 'tl_red', 'conf': 0.90, 'cx': 230, 'cy': 90, 'w': 16, 'h': 16, 'dist_m': 1.40}]
+    g1 = gate.update(red_far, 0.12, 0.24)
+    assert g1['state'] == 'APPROACH_RED' and not g1['stop'] and g1['speed_cap'] <= 0.16, g1
+    red_near = [{'class_name': 'tl_red', 'conf': 0.92, 'cx': 235, 'cy': 36, 'w': 24, 'h': 24, 'dist_m': 0.60}]
+    g2 = gate.update(red_near, 0.12, 0.36)
+    assert g2['state'] == 'WAIT_RED' and g2['stop'] and gate.stop_count == 1, g2
+    # Giu dung suot 15s den do lien tuc!
+    for k in range(1, 101):
+        gh = gate.update(red_near, 0.15, 0.36 + 0.15 * k)
+        assert gh['state'] == 'WAIT_RED' and gh['stop'], (k, gh)
+    # Mat tin hieu 0.5s (chuyen giao do -> xanh) -> VAN phai giu dung!
+    g_hold = gate.update([], 0.20, 15.56)
+    assert g_hold['state'] == 'WAIT_RED' and g_hold['stop'], g_hold
+    green_det = [{'class_name': 'tl_green', 'conf': 0.91, 'cx': 235, 'cy': 36, 'w': 24, 'h': 24, 'dist_m': 0.60}]
+    g3 = gate.update(green_det, 0.12, 15.68)
+    assert g3['state'] == 'GO' and not g3['stop'] and g3['light_color'] == 'green', g3
+
+    # 3. Chay tron vong 2 kich ban Bai 3 DECIDE (den DO 15s / XANH 15s) tren Express & Formex: 0 va cham, 0 vuot do!
+    for prof in ('reallife_express', 'reallife_formex'):
+        for sc in ('decide_lidar_tl_weave', 'decide_slalom_two_lights'):
+            env = LidarSimEnv(sc, seed=42, max_steps=1900, sensor_spec={'sensor_profile': prof})
+            obs = env.reset(sc, seed=42)
+            assert len(env.track.traffic_lights) >= 1
+            for g in env.track.traffic_lights:
+                assert abs(float(g['red_s']) - 15.0) < 0.01 and abs(float(g['green_s']) - 15.0) < 0.01
+                assert float(g.get('yellow_s', 0.0)) == 0.0
+            nav = DecideLidarCamNavigator()
+            for _ in range(1900):
+                out = nav.step(
+                    obs['ranges_180'], obs['valid_180'], env.dt, obs['sim_t'],
+                    tl_dets=obs['tl_dets'], cam_deadend=obs.get('cam_deadend'),
+                )
+                obs, _r, done, info = env.step((out['steer'], out['throttle']))
+                if done:
+                    break
+            assert info['loop_completed'], (prof, sc, info)
+            assert info['collision_count'] == 0, (prof, sc, info)
+            assert info['red_violation_count'] == 0, (prof, sc, info)
+            assert nav.tl_gate.stop_count >= 1, (prof, sc, nav.tl_gate.event_log)
+    print('[OK] test_decide_lidar_weave_and_traffic_light_camera (L/R/center weave + Red/Green stop/go, 0 col, 0 red_viol)')
+
+
+def test_camera_deadend_threshold_and_fusion():
+    """Kiem thu Camera phat hien GOC CUT + NGUONG KHOANG CACH (chong re som tren duong thang dai)."""
+    from smart_city.decide import DecideLidarCamNavigator, detect_cam_deadend_from_frame
+
+    # 1. Kiem tra hinh hoc quang hoc tren sa ban:
+    #    (a) Duong thang dai cach vach cut 2.86m (> nguong 2.25m) -> KHONG kich hoat (in_range=False)!
+    env_far = LidarSimEnv('photo_t_deadend_branch2', seed=42, sensor_spec={'sensor_profile': 'reallife_formex'})
+    obs_far = env_far.reset('photo_t_deadend_branch2', seed=42, start_pose=(0.85, 0.36, 0.0))
+    de_far = obs_far['cam_deadend']
+    assert de_far['detected'] and not de_far['in_range'] and de_far['dist_m'] > 2.25, de_far
+
+    #    (b) Tien gan toi mieng Duong 2 (cach vach cut ~1.71m <= 2.25m) -> KICH HOAT trong nguong (in_range=True)!
+    obs_near = env_far.reset('photo_t_deadend_branch2', seed=42, start_pose=(2.00, 0.36, 0.0))
+    de_near = obs_near['cam_deadend']
+    assert de_near['detected'] and de_near['in_range'] and 1.40 <= de_near['dist_m'] <= 2.10, de_near
+    assert de_near['corner_left_xy'] is not None and de_near['corner_right_xy'] is not None, de_near
+
+    #    (c) Ha nguong xuong 1.20m -> cung vi tri (1.71m) phai BO QUA (in_range=False)!
+    env_far.cam_deadend_max_dist_m = 1.20
+    env_far.refresh_sensor_after_map_edit()
+    assert env_far.last_cam_deadend['detected'] and not env_far.last_cam_deadend['in_range'], env_far.last_cam_deadend
+
+    #    (d) Goc chu L cuoi duong thang tren (x=1.80, y=2.86, yaw=pi nhin vao tuong x=0.0, mo ben trai!) -> KHONG phai goc cut!
+    env_l = LidarSimEnv('decide_lidar_tl_weave', seed=42, sensor_spec={'sensor_profile': 'reallife_express'})
+    obs_l = env_l.reset('decide_lidar_tl_weave', seed=42, start_pose=(1.80, 2.86, math.pi))
+    assert not obs_l['cam_deadend']['detected'], obs_l['cam_deadend']
+
+    #    (e) Hop vat can nho giua lan tren -> KHONG bao nham la goc cut (de LiDAR luon)!
+    obs_box = env_l.reset('decide_lidar_tl_weave', seed=42, start_pose=(2.20, 2.86, math.pi))
+    assert not obs_box['cam_deadend']['detected'], obs_box['cam_deadend']
+
+    # 2. Chay tron vong photo_t_deadend_branch2 (TAT Manhattan U-pocket de CHI Camera goc cut cuu!):
+    #    Xe phai re ngay vao Duong so 2, KHONG bao gio di sau vao Nhanh 1 (max_x_bot < 2.85m), 0 va cham!
+    env_run = LidarSimEnv('photo_t_deadend_branch2', seed=42, max_steps=1600, sensor_spec={'sensor_profile': 'reallife_formex'})
+    obs_run = env_run.reset('photo_t_deadend_branch2', seed=42)
+    nav = DecideLidarCamNavigator(
+        sense_params={'use_manhattan_lines': 0.0, 'use_deadend_lookahead': 0.0, 'use_cam_deadend': 1.0, 'cam_deadend_max_dist_m': 2.25},
+        tl_params={'use_cam_deadend': 1.0, 'cam_deadend_max_dist_m': 2.25},
+    )
+    max_x_in_bot = 0.0
+    for _ in range(1600):
+        out = nav.step(
+            obs_run['ranges_180'], obs_run['valid_180'], env_run.dt, obs_run['sim_t'],
+            tl_dets=obs_run['tl_dets'], cam_deadend=obs_run.get('cam_deadend'),
+        )
+        obs_run, _r, done, info = env_run.step((out['steer'], out['throttle']))
+        if env_run.y < 0.75:
+            max_x_in_bot = max(max_x_in_bot, env_run.x)
+        if done:
+            break
+    assert info['loop_completed'] and info['collision_count'] == 0, info
+    assert nav.lidar_nav.cam_deadend_triggers >= 1, nav.lidar_nav.event_log
+    assert max_x_in_bot < 2.85, ('Xe khong nen di sau vao nhanh cut 1!', max_x_in_bot, nav.lidar_nav.event_log)
+
+    # 3. Kiem thu bo phan tich anh Camera that (OpenCV) tren anh gia lap 320x240:
+    #    (a) Duong mo den -> False; (b) Tuong Formex gan (y=116 -> ~0.77m) -> True & in_range=True;
+    #    (c) Tuong Formex xa cuoi duong thang (y=94 -> ~2.89m) -> True & in_range=False!
+    img_open = np.full((240, 320, 3), 75, dtype=np.uint8)
+    r_open = detect_cam_deadend_from_frame(img_open)
+    assert not r_open['detected'], r_open
+
+    img_close = np.full((240, 320, 3), 75, dtype=np.uint8)
+    img_close[78:116, 20:300] = 225  # Tuong trang Formex gan (y_base=116px -> d~0.77m <= 2.25m)
+    r_close = detect_cam_deadend_from_frame(img_close)
+    assert r_close['detected'] and r_close['in_range'] and r_close['dist_m'] < 1.5, r_close
+
+    img_far = np.full((240, 320, 3), 75, dtype=np.uint8)
+    img_far[74:94, 20:300] = 225     # Tuong trang xa cuoi duong thang (y_base=94px -> d~2.89m > 2.25m)
+    r_far = detect_cam_deadend_from_frame(img_far)
+    assert r_far['detected'] and not r_far['in_range'] and r_far['dist_m'] > 2.25, r_far
+
+    print('[OK] test_camera_deadend_threshold_and_fusion (Cam dead-end + threshold guard + L-corner safe + real-img OpenCV)')
+
+
+def test_camera_primary_fast_with_lidar_avoidance():
+    """Kiem thu che do CAMERA DAN DUONG CHINH (chay nhanh hon ro ret) + LIDAR NE VAT CAN (0 va cham, 0 vuot do)."""
+    from smart_city.decide import DecideLidarCamNavigator
+
+    # 1. So sanh toc do tren sa ban Formex thuc te: Camera chinh phai NHANH hon LiDAR thuan >= 15%!
+    t_by_mode = {}
+    for cam_p in (0.0, 1.0):
+        env = LidarSimEnv('reallife_formex_track', seed=42, max_steps=1600, sensor_spec={'sensor_profile': 'reallife_formex'})
+        obs = env.reset('reallife_formex_track', seed=42)
+        nav = DecideLidarCamNavigator(tl_params={'use_cam_primary': cam_p})
+        for _ in range(1600):
+            out = nav.step(
+                obs['ranges_180'], obs['valid_180'], env.dt, obs['sim_t'],
+                tl_dets=obs['tl_dets'], cam_deadend=obs['cam_deadend'],
+                cam_wall_rays=obs['cam_wall_rays'], cam_wall_angles=obs['cam_wall_angles'],
+            )
+            obs, _r, done, info = env.step((out['steer'], out['throttle']))
+            if done:
+                break
+        assert info['loop_completed'] and info['collision_count'] == 0, (cam_p, info)
+        t_by_mode[cam_p] = float(info['sim_t'])
+    assert t_by_mode[1.0] <= t_by_mode[0.0] * 0.85, ('Camera chinh phai nhanh hon LiDAR thuan!', t_by_mode)
+
+    # 2. Chay tron vong 2 kich ban Bai 3 DECIDE (vat can + den Xanh/Do 15s) o che do Camera chinh + LiDAR ne:
+    for prof in ('reallife_express', 'reallife_formex'):
+        for sc in ('decide_lidar_tl_weave', 'decide_slalom_two_lights'):
+            env = LidarSimEnv(sc, seed=42, max_steps=1900, sensor_spec={'sensor_profile': prof})
+            obs = env.reset(sc, seed=42)
+            nav = DecideLidarCamNavigator(tl_params={'use_cam_primary': 1.0})
+            for _ in range(1900):
+                out = nav.step(
+                    obs['ranges_180'], obs['valid_180'], env.dt, obs['sim_t'],
+                    tl_dets=obs['tl_dets'], cam_deadend=obs['cam_deadend'],
+                    cam_wall_rays=obs['cam_wall_rays'], cam_wall_angles=obs['cam_wall_angles'],
+                )
+                obs, _r, done, info = env.step((out['steer'], out['throttle']))
+                if done:
+                    break
+            assert info['loop_completed'], (prof, sc, info)
+            assert info['collision_count'] == 0, (prof, sc, info)
+            assert info['red_violation_count'] == 0, (prof, sc, info)
+            assert nav.tl_gate.stop_count >= 1, (prof, sc, nav.tl_gate.event_log)
+            assert nav.arb.cam_fast_steps >= 180 and nav.arb.lidar_avoid_steps >= 80, (
+                prof, sc, nav.arb.cam_fast_steps, nav.arb.lidar_avoid_steps
+            )
+    # 3. Kiem chung mo khoa 100% ga phan cung (`v_cam_fast = 1.00`): chay sieu nhanh (~39-45s), 0 va cham!
+    env_max = LidarSimEnv('reallife_formex_track', seed=42, max_steps=1200, sensor_spec={'sensor_profile': 'reallife_express'})
+    obs_m = env_max.reset('reallife_formex_track', seed=42)
+    nav_m = DecideLidarCamNavigator(tl_params={'use_cam_primary': 1.0, 'v_cam_fast': 1.00, 'v_cam_corner': 0.45, 'v_cam_avoid': 0.38})
+    vmax_seen = 0.0
+    for _ in range(1200):
+        out_m = nav_m.step(
+            obs_m['ranges_180'], obs_m['valid_180'], env_max.dt, obs_m['sim_t'],
+            tl_dets=obs_m['tl_dets'], cam_deadend=obs_m['cam_deadend'],
+            cam_wall_rays=obs_m['cam_wall_rays'], cam_wall_angles=obs_m['cam_wall_angles'],
+        )
+        obs_m, _r, done_m, info_m = env_max.step((out_m['steer'], out_m['throttle']))
+        vmax_seen = max(vmax_seen, abs(env_max.v))
+        if done_m:
+            break
+    assert info_m['loop_completed'] and info_m['collision_count'] == 0, info_m
+    assert vmax_seen >= 0.78 and info_m['sim_t'] <= 48.0, (vmax_seen, info_m)
+    print('[OK] test_camera_primary_fast_with_lidar_avoidance (Cam %.1fs vs LiDAR %.1fs | MAX100%% %.1fs @ %.2fm/s | 0 col, 0 red_viol)' % (
+        t_by_mode[1.0], t_by_mode[0.0], info_m['sim_t'], vmax_seen))
+
+
 def main():
     test_scenarios_and_raycaster()
     test_closed_loop_and_odom_accuracy()
@@ -587,10 +783,13 @@ def main():
     test_proactive_deadend_lookahead_and_early_turn()
     test_three_way_fake_turns_and_multilevel_dfs()
     test_reallife_weak_formex_lidar_hybrid_v3()
+    test_decide_lidar_weave_and_traffic_light_camera()
+    test_camera_deadend_threshold_and_fusion()
+    test_camera_primary_fast_with_lidar_avoidance()
     test_a2_left_deadend_reroute()
     test_real_dataset_calibration()
     test_web_ui_http_api()
-    print('\n=== TAT CA 11/11 TEST BUOC 2 (HYBRID v3 FORMEX WEAK-LIDAR + DFS + CHECKPOINT + WEB UI) PASS 100%! ===')
+    print('\n=== TAT CA 14/14 TEST BUOC 2 & BAI 3 DECIDE (CAM PRIMARY + LIDAR AVOID + DEN 15s + GOC CUT) PASS 100%! ===')
     return 0
 
 
